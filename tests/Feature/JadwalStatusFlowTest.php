@@ -1,0 +1,250 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\BerkasMahasiswa;
+use App\Models\JadwalPendaftaran;
+use App\Models\KBK;
+use App\Models\Mahasiswa;
+use App\Models\User;
+use App\Models\UsulanSkripsi;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+class JadwalStatusFlowTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_admin_can_update_penjadwalan_status_to_rescheduled(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $context = $this->createSchedulingContext();
+
+        $response = $this->actingAs($admin)->post(route('admin.penjadwalan.sempro.update', $context['mahasiswa']), [
+            'tanggal' => '2026-04-15',
+            'jam_mulai' => '09:00',
+            'jam_selesai' => '11:00',
+            'ruang' => 'Ruang Ujian 1',
+            'status' => JadwalPendaftaran::STATUS_DONE,
+        ]);
+
+        $response->assertRedirect(route('admin.penjadwalan.sempro.index'));
+
+        $jadwal = JadwalPendaftaran::query()->firstOrFail();
+        $this->assertSame(JadwalPendaftaran::STATUS_DONE, $jadwal->status);
+        $this->assertNotNull($jadwal->scheduled_at);
+
+        $response = $this->actingAs($admin)->post(route('admin.penjadwalan.sempro.update', $context['mahasiswa']), [
+            'tanggal' => '2026-04-18',
+            'jam_mulai' => '10:00',
+            'jam_selesai' => '12:00',
+            'ruang' => 'Ruang Ujian 2',
+            'status' => JadwalPendaftaran::STATUS_RESCHEDULED,
+        ]);
+
+        $response->assertRedirect(route('admin.penjadwalan.sempro.index'));
+
+        $jadwal->refresh();
+
+        $this->assertSame(JadwalPendaftaran::STATUS_RESCHEDULED, $jadwal->status);
+        $this->assertSame('2026-04-18', $jadwal->tanggal?->format('Y-m-d'));
+        $this->assertDatabaseHas('jadwal_pendaftaran_log', [
+            'jadwal_pendaftaran_id' => $jadwal->id,
+            'old_status' => JadwalPendaftaran::STATUS_DONE,
+            'new_status' => JadwalPendaftaran::STATUS_RESCHEDULED,
+        ]);
+    }
+
+    public function test_admin_can_save_published_schedule_without_tanggal_jam_or_ruang(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $context = $this->createSchedulingContext();
+
+        $response = $this->actingAs($admin)->post(route('admin.penjadwalan.sempro.update', $context['mahasiswa']), [
+            'tanggal' => '',
+            'jam_mulai' => '',
+            'jam_selesai' => '',
+            'ruang' => '',
+            'status' => JadwalPendaftaran::STATUS_DONE,
+        ]);
+
+        $response->assertRedirect(route('admin.penjadwalan.sempro.index'));
+
+        $jadwal = JadwalPendaftaran::query()->firstOrFail();
+
+        $this->assertSame(JadwalPendaftaran::STATUS_DONE, $jadwal->status);
+        $this->assertNull($jadwal->tanggal);
+        $this->assertNull($jadwal->jam_mulai);
+        $this->assertNull($jadwal->jam_selesai);
+        $this->assertNull($jadwal->ruang);
+        $this->assertNotNull($jadwal->scheduled_at);
+    }
+
+    public function test_mahasiswa_and_dosen_only_see_visible_jadwal_statuses(): void
+    {
+        $context = $this->createSchedulingContext();
+        $mahasiswaUser = $context['mahasiswa_user'];
+        $dosen = $context['pembimbing_utama'];
+
+        $pending = $this->createJadwalForStatus($context, JadwalPendaftaran::STATUS_PENDING, 'Judul Pending', now()->subHours(1));
+        $done = $this->createJadwalForStatus($context, JadwalPendaftaran::STATUS_DONE, 'Judul Done', now()->subHours(4));
+        $rescheduled = $this->createJadwalForStatus($context, JadwalPendaftaran::STATUS_RESCHEDULED, 'Judul Rescheduled', now()->subHours(2));
+        $cancelled = $this->createJadwalForStatus($context, JadwalPendaftaran::STATUS_CANCELLED, 'Judul Cancelled', now()->subHours(3));
+        $scheduled = $this->createJadwalForStatus($context, JadwalPendaftaran::STATUS_SCHEDULED, 'Judul Scheduled', now());
+
+        foreach ([$done, $rescheduled, $cancelled, $scheduled] as $jadwal) {
+            $this->assertDatabaseHas('jadwal_pendaftaran', ['id' => $jadwal->id]);
+        }
+        $this->assertDatabaseHas('jadwal_pendaftaran', ['id' => $pending->id, 'status' => JadwalPendaftaran::STATUS_PENDING]);
+
+        $mahasiswaResponse = $this->actingAs($mahasiswaUser)->get(route('mahasiswa.jadwal.index'));
+        $mahasiswaResponse->assertOk();
+        $mahasiswaResponse->assertDontSee('Judul Pending');
+        $this->assertSame(
+            [$scheduled->id, $rescheduled->id, $cancelled->id, $done->id],
+            $mahasiswaResponse->viewData('jadwalList')->pluck('id')->all()
+        );
+
+        $this->actingAs($mahasiswaUser)
+            ->get(route('mahasiswa.jadwal.show', $pending))
+            ->assertForbidden();
+
+        $dosenResponse = $this->actingAs($dosen)->get(route('dosen.jadwal.index'));
+        $dosenResponse->assertOk();
+        $dosenResponse->assertDontSee('Judul Pending');
+        $this->assertSame(
+            [$scheduled->id, $rescheduled->id, $cancelled->id, $done->id],
+            $dosenResponse->viewData('jadwalList')->pluck('id')->all()
+        );
+
+        $this->actingAs($dosen)
+            ->get(route('dosen.jadwal.show', $pending))
+            ->assertForbidden();
+    }
+
+    public function test_dosen_detail_uses_formal_fallbacks_when_schedule_details_are_empty(): void
+    {
+        $context = $this->createSchedulingContext();
+
+        $jadwal = JadwalPendaftaran::create([
+            'mahasiswa_id' => $context['mahasiswa']->id,
+            'usulan_skripsi_id' => $context['usulan']->id,
+            'jenis' => 'sempro',
+            'status' => JadwalPendaftaran::STATUS_DONE,
+            'tanggal' => null,
+            'jam_mulai' => null,
+            'jam_selesai' => null,
+            'ruang' => null,
+            'pembimbing_utama' => $context['pembimbing_utama']->name,
+            'pembimbing_pendamping' => $context['pembimbing_pendamping']->name,
+            'penguji_1' => $context['penguji_1']->name,
+            'penguji_2' => $context['penguji_2']->name,
+            'scheduled_at' => now(),
+        ]);
+
+        $response = $this->actingAs($context['pembimbing_utama'])
+            ->get(route('dosen.jadwal.show', $jadwal));
+
+        $response->assertOk();
+        $response->assertSee('Ringkasan Penjadwalan');
+        $response->assertSee('Hari / Tanggal');
+        $response->assertSee('Belum ditetapkan');
+        $response->assertSee('Catatan Operasional');
+    }
+
+    private function createSchedulingContext(): array
+    {
+        $pembimbingUtama = User::factory()->create(['role' => 'dosen', 'name' => 'Dosen Utama']);
+        $pembimbingPendamping = User::factory()->create(['role' => 'dosen', 'name' => 'Dosen Pendamping']);
+        $penguji1 = User::factory()->create(['role' => 'dosen', 'name' => 'Penguji 1']);
+        $penguji2 = User::factory()->create(['role' => 'dosen', 'name' => 'Penguji 2']);
+        $mahasiswaUser = User::factory()->create(['role' => 'mahasiswa', 'name' => 'Mahasiswa Jadwal']);
+
+        $mahasiswa = Mahasiswa::create([
+            'user_id' => $mahasiswaUser->id,
+            'npm' => 'G1A021099',
+            'angkatan' => '2021',
+            'jalur' => 'reguler',
+            'jalur_selected_at' => now(),
+        ]);
+
+        $kbk = KBK::create([
+            'kode' => 'RPL99',
+            'nama' => 'Rekayasa Perangkat Lunak',
+            'deskripsi' => 'KBK pengujian',
+        ]);
+
+        $usulan = UsulanSkripsi::create([
+            'mahasiswa_id' => $mahasiswa->id,
+            'judul' => 'Judul Dasar',
+            'deskripsi' => 'Deskripsi usulan',
+            'kbk_id' => $kbk->id,
+            'jalur' => 'reguler',
+            'status' => 'approved',
+            'submitted_at' => now()->subDays(10),
+            'approved_at' => now()->subDays(7),
+            'pembimbing_utama_id' => $pembimbingUtama->id,
+            'pembimbing_pendamping_id' => $pembimbingPendamping->id,
+            'penguji_1_id' => $penguji1->id,
+            'penguji_2_id' => $penguji2->id,
+        ]);
+
+        BerkasMahasiswa::create([
+            'mahasiswa_id' => $mahasiswa->id,
+            'usulan_skripsi_id' => $usulan->id,
+            'jenis_berkas' => 'sempro',
+            'nama_berkas' => 'Berkas Sempro',
+            'file_path' => 'sempro/test.pdf',
+            'file_name' => 'test.pdf',
+            'file_size' => 128,
+            'status' => 'approved',
+            'uploaded_at' => now(),
+        ]);
+
+        return [
+            'mahasiswa' => $mahasiswa,
+            'mahasiswa_user' => $mahasiswaUser,
+            'usulan' => $usulan,
+            'pembimbing_utama' => $pembimbingUtama,
+            'pembimbing_pendamping' => $pembimbingPendamping,
+            'penguji_1' => $penguji1,
+            'penguji_2' => $penguji2,
+        ];
+    }
+
+    private function createJadwalForStatus(array $context, string $status, string $judul, $updatedAt): JadwalPendaftaran
+    {
+        $usulan = $context['usulan']->replicate();
+        $usulan->judul = $judul;
+        $usulan->submitted_at = now()->subDays(6);
+        $usulan->approved_at = now()->subDays(5);
+        $usulan->save();
+
+        $jadwal = JadwalPendaftaran::create([
+            'mahasiswa_id' => $context['mahasiswa']->id,
+            'usulan_skripsi_id' => $usulan->id,
+            'jenis' => 'sempro',
+            'status' => $status,
+            'tanggal' => '2026-04-20',
+            'jam_mulai' => now()->setTime(9, 0),
+            'jam_selesai' => now()->setTime(11, 0),
+            'ruang' => 'Ruang Ujian',
+            'pembimbing_utama' => $context['pembimbing_utama']->name,
+            'pembimbing_pendamping' => $context['pembimbing_pendamping']->name,
+            'penguji_1' => $context['penguji_1']->name,
+            'penguji_2' => $context['penguji_2']->name,
+            'scheduled_at' => in_array($status, [
+                JadwalPendaftaran::STATUS_DONE,
+                JadwalPendaftaran::STATUS_RESCHEDULED,
+                JadwalPendaftaran::STATUS_SCHEDULED,
+            ], true) ? now() : null,
+        ]);
+
+        $jadwal->forceFill([
+            'updated_at' => $updatedAt,
+            'created_at' => $updatedAt,
+        ])->saveQuietly();
+
+        return $jadwal;
+    }
+}

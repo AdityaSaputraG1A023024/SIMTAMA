@@ -1,0 +1,132 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+
+class Mahasiswa extends Model
+{
+    use HasFactory;
+
+    protected $table = 'mahasiswa';
+
+    protected $fillable = [
+        'user_id',
+        'npm',
+        'angkatan',
+        'jalur',
+        'jalur_selected_at',
+        'is_eligible_ta',
+        'eligible_checked_at',
+        'dosen_pa_id',
+        'alamat',
+        'tempat_lahir',
+        'tanggal_lahir',
+        'jenis_kelamin',
+    ];
+
+    protected $casts = [
+        'tanggal_lahir' => 'date',
+        'jalur_selected_at' => 'datetime',
+        'is_eligible_ta' => 'boolean',
+        'eligible_checked_at' => 'datetime',
+    ];
+
+    public function hasCheckedEligibility(): bool
+    {
+        return ! is_null($this->eligible_checked_at);
+    }
+
+    public function isEligibleForTa(): bool
+    {
+        return (bool) $this->is_eligible_ta;
+    }
+
+    public function hasSelectedJalur()
+    {
+        return !is_null($this->jalur);
+    }
+
+    public function isJalurReguler()
+    {
+        return $this->jalur === 'reguler';
+    }
+
+    public function isJalurPublikasi()
+    {
+        return $this->jalur === 'publikasi';
+    }
+
+    public function user()
+    {
+        return $this->belongsTo(User::class);
+    }
+
+    public function dosenPA()
+    {
+        return $this->belongsTo(User::class, 'dosen_pa_id');
+    }
+
+    public function usulanSkripsi()
+    {
+        return $this->hasMany(UsulanSkripsi::class);
+    }
+
+    public function pindahJalurRequests()
+    {
+        return $this->hasMany(PindahJalurRequest::class);
+    }
+
+    public function bimbingan()
+    {
+        return $this->hasMany(Bimbingan::class);
+    }
+
+    public function berkas()
+    {
+        return $this->hasMany(BerkasMahasiswa::class);
+    }
+
+    public function activeUsulan()
+    {
+        return $this->usulanSkripsi()->active();
+    }
+
+    public function latestActiveUsulan()
+    {
+        return $this->activeUsulan()
+            ->latest('submitted_at')
+            ->latest('id')
+            ->first();
+    }
+
+    public function usulanAktif()
+    {
+        return $this->latestActiveUsulan();
+    }
+
+    public function latestApprovedUsulanWithTeam()
+    {
+        return $this->usulanSkripsi()
+            ->where('status', 'approved')
+            ->whereNotNull('pembimbing_utama_id')
+            ->whereNotNull('pembimbing_pendamping_id')
+            ->whereNotNull('penguji_1_id')
+            ->whereNotNull('penguji_2_id')
+            ->latest('approved_at')
+            ->latest('id')
+            ->first();
+    }
+
+    public function latestApprovedUsulanWithTeamRelation()
+    {
+        return $this->hasOne(UsulanSkripsi::class)
+            ->where('status', 'approved')
+            ->whereNotNull('pembimbing_utama_id')
+            ->whereNotNull('pembimbing_pendamping_id')
+            ->whereNotNull('penguji_1_id')
+            ->whereNotNull('penguji_2_id')
+            ->latestOfMany('approved_at');
+    }
+}
