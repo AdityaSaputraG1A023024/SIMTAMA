@@ -183,7 +183,7 @@
                         <div class="mt-4 grid gap-4 md:grid-cols-2">
                             <div>
                                 <p class="field-label">KBK</p>
-                                <p class="text-sm font-medium text-slate-800">{{ $usulanAktif->kbk->nama ?? 'Belum ditentukan' }}</p>
+                                <p class="text-sm font-medium text-slate-800">{{ $usulanAktif->kbk?->nama ?? 'Belum ditentukan' }}</p>
                             </div>
                             <div>
                                 <p class="field-label">Jalur</p>

@@ -25,15 +25,15 @@
     Pendaftaran Tugas Akhir
 </x-sidebar-link>
 
-<div class="px-3 pt-2 text-xs {{ $mahasiswa->hasSelectedJalur() ? 'text-emerald-600' : ($mahasiswa->is_eligible_ta ? 'text-blue-600' : 'text-amber-600') }}">
-    @if($mahasiswa->hasSelectedJalur())
-        <span class="font-semibold">Tahap awal selesai</span><br>Eligible dan jalur {{ ucfirst($mahasiswa->jalur) }} sudah tercatat
-    @elseif($mahasiswa->is_eligible_ta)
+@unless($mahasiswa->hasSelectedJalur())
+<div class="px-3 pt-2 text-xs {{ $mahasiswa->is_eligible_ta ? 'text-blue-600' : 'text-amber-600' }}">
+    @if($mahasiswa->is_eligible_ta)
         <span class="font-semibold">Eligibility selesai</span><br>Lanjutkan pilih jalur skripsi
     @else
         <span class="font-semibold">Langkah berikutnya</span><br>Lengkapi cek eligibility terlebih dahulu
     @endif
 </div>
+@endunless
 
 @if($mahasiswa->hasSelectedJalur())
     <div class="border-t my-4"></div>

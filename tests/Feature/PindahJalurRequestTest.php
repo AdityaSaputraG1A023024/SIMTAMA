@@ -161,6 +161,7 @@ class PindahJalurRequestTest extends TestCase
 
         $this->assertNotNull($newDraft);
         $this->assertSame('publikasi', $newDraft->jalur);
+        $this->assertNull($newDraft->kbk_id);
         $this->assertSame(1, UsulanSkripsi::query()->where('mahasiswa_id', $mahasiswa->id)->where('is_active', true)->count());
         $this->assertDatabaseHas('usulan_skripsi', ['id' => $usulan->id, 'status' => 'cancelled']);
     }
@@ -224,10 +225,16 @@ class PindahJalurRequestTest extends TestCase
             ->where('is_active', true)
             ->firstOrFail();
 
+        $newKbk = KBK::create([
+            'kode' => 'AI' . $mahasiswa->id,
+            'nama' => 'Artificial Intelligence ' . $mahasiswa->id,
+            'deskripsi' => 'KBK baru setelah pindah jalur',
+        ]);
+
         $response = $this->actingAs($user)->post(route('mahasiswa.usulan.store'), [
             'judul' => 'Usulan Jalur Baru',
             'deskripsi' => 'Deskripsi jalur baru.',
-            'kbk_id' => $draft->kbk_id,
+            'kbk_id' => $newKbk->id,
             'proposal_pdf' => UploadedFile::fake()->create('proposal.pdf', 200, 'application/pdf'),
             'transkrip_pdf' => UploadedFile::fake()->create('transkrip.pdf', 200, 'application/pdf'),
             'krs_pdf' => UploadedFile::fake()->create('krs.pdf', 200, 'application/pdf'),
@@ -240,6 +247,7 @@ class PindahJalurRequestTest extends TestCase
         $this->assertSame('submitted', $draft->status);
         $this->assertTrue($draft->is_active);
         $this->assertSame('Usulan Jalur Baru', $draft->judul);
+        $this->assertSame($newKbk->id, $draft->kbk_id);
         $this->assertSame(2, UsulanSkripsi::query()->where('mahasiswa_id', $mahasiswa->id)->count());
         $this->assertDatabaseCount('dokumen_usulan_skripsi', 3);
     }

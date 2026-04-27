@@ -143,11 +143,13 @@ class UsulanReviewController extends Controller
             ->orderBy('name')
             ->get()
             ->map(function (User $dosen) {
+                $dosen->reviewer_total_count = $dosen->reviewer_aktif_count
+                    + $dosen->reviewer_selesai_count;
+
                 $dosen->team_total_count = $dosen->pembimbing_utama_count
                     + $dosen->pembimbing_pendamping_count;
 
-                $dosen->total_beban_count = $dosen->reviewer_aktif_count
-                    + $dosen->reviewer_selesai_count
+                $dosen->total_beban_count = $dosen->reviewer_total_count
                     + $dosen->team_total_count
                     + $dosen->bimbingan_total_count;
 

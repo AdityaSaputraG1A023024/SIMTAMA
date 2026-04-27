@@ -66,7 +66,7 @@
                         class="w-full rounded-xl border-gray-300 focus:ring-2 focus:ring-primary-500 focus:border-primary-500">
                         <option value="">Pilih KBK</option>
                         @foreach($kbkList as $kbk)
-                            <option value="{{ $kbk->id }}" @selected(old('kbk_id', $draftUsulan?->kbk_id) == $kbk->id)>
+                            <option value="{{ $kbk->id }}" @selected(old('kbk_id') == $kbk->id)>
                                 {{ $kbk->kode }} - {{ $kbk->nama }}
                             </option>
                         @endforeach

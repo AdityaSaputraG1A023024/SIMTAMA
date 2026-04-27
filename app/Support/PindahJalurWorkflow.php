@@ -158,7 +158,7 @@ class PindahJalurWorkflow
                 'mahasiswa_id' => $mahasiswa->id,
                 'judul' => 'Draft Pindah Jalur',
                 'deskripsi' => 'Draft usulan baru setelah pindah jalur.',
-                'kbk_id' => $usulanLama->kbk_id,
+                'kbk_id' => null,
                 'jalur' => $request->jalur_baru,
                 'status' => 'draft',
                 'is_active' => true,
