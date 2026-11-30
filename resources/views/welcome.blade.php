@@ -81,9 +81,6 @@
             <div class="flex flex-col md:flex-row md:items-end md:justify-between gap-6 mb-12">
                 <div>
                     <h2 class="text-3xl md:text-4xl font-bold text-gray-900 mb-4">Info dan Syarat</h2>
-                    <p class="text-gray-600 max-w-2xl">
-                        Informasi terbaru dan syarat akademik yang sudah dikelola melalui modul informasi di sistem.
-                    </p>
                 </div>
                 <a href="{{ route('public.informasi.index') }}" class="inline-flex items-center text-primary-700 hover:text-primary-800 font-semibold">
                     Lihat Semua
@@ -121,9 +118,6 @@
             <div class="flex flex-col md:flex-row md:items-end md:justify-between gap-6 mb-12">
                 <div>
                     <h2 class="text-3xl md:text-4xl font-bold text-gray-900 mb-4">Pengumuman</h2>
-                    <p class="text-gray-600 max-w-2xl">
-                        Pengumuman publik terbaru yang dibagikan admin melalui modul pengumuman sistem.
-                    </p>
                 </div>
                 <a href="{{ route('public.pengumuman.index') }}" class="inline-flex items-center text-primary-700 hover:text-primary-800 font-semibold">
                     Lihat Semua
