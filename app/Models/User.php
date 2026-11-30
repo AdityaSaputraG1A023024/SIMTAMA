@@ -90,6 +90,16 @@ class User extends Authenticatable
         return $this->hasMany(JadwalPemberitahuan::class, 'user_id');
     }
 
+    public function penilaianTahap()
+    {
+        return $this->hasMany(PenilaianTahap::class, 'dosen_id');
+    }
+
+    public function hasilTahapDiputuskan()
+    {
+        return $this->hasMany(HasilTahap::class, 'ditentukan_oleh');
+    }
+
     public function scopeDosenOnly($query)
     {
         return $query->where('role', 'dosen');

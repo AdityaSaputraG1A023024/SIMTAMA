@@ -127,6 +127,16 @@ class UsulanReviewFlowTest extends TestCase
         $response->assertHeader('content-type', 'application/pdf');
     }
 
+    public function test_usulan_detail_does_not_show_penilaian_tahap_link(): void
+    {
+        [$koordinator, , $usulan] = $this->createUsulanContext();
+
+        $response = $this->actingAs($koordinator)->get(route('koordinator.usulan.show', $usulan));
+
+        $response->assertOk();
+        $response->assertDontSee('Lihat Penilaian Tahap');
+    }
+
     public function test_assigned_reviewer_can_download_usulan_document(): void
     {
         Storage::fake('public');

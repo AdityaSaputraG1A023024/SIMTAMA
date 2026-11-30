@@ -94,15 +94,15 @@ class DashboardController extends Controller
     {
         /** @var Collection<int, User> $dosenWorkload */
         $dosenWorkload = User::query()
-            ->dosenOnly()
+            ->dosenDanKoordinator()
             ->with('kbk')
             ->withCount([
-                'assignedUsulanReviews as reviewer_aktif' => fn($query) => $query->where('status_review', 'assigned'),
-                'assignedUsulanReviews as reviewer_selesai' => fn($query) => $query->whereIn('status_review', ['approved', 'rejected']),
-                'pembimbingUtamaUsulan as pembimbing_utama_count',
-                'pembimbingPendampingUsulan as pembimbing_pendamping_count',
-                'pengujiSatuUsulan as penguji_satu_count',
-                'pengujiDuaUsulan as penguji_dua_count',
+                'assignedUsulanReviews as reviewer_aktif' => fn($query) => $query->where('status_review', 'assigned')->whereHas('usulanSkripsi', fn($q) => $q->where('is_active', true)),
+                'assignedUsulanReviews as reviewer_selesai' => fn($query) => $query->whereIn('status_review', ['approved', 'rejected'])->whereHas('usulanSkripsi', fn($q) => $q->where('is_active', true)),
+                'pembimbingUtamaUsulan as pembimbing_utama_count' => fn($query) => $query->where('is_active', true),
+                'pembimbingPendampingUsulan as pembimbing_pendamping_count' => fn($query) => $query->where('is_active', true),
+                'pengujiSatuUsulan as penguji_satu_count' => fn($query) => $query->where('is_active', true),
+                'pengujiDuaUsulan as penguji_dua_count' => fn($query) => $query->where('is_active', true),
             ])
             ->get()
             ->map(function (User $dosen): User {
@@ -186,10 +186,7 @@ class DashboardController extends Controller
 
         $upcomingJadwal = JadwalPendaftaran::query()
             ->with(['mahasiswa.user', 'usulanSkripsi'])
-            ->whereIn('status', [
-                JadwalPendaftaran::STATUS_DONE,
-                JadwalPendaftaran::STATUS_RESCHEDULED,
-            ])
+            ->where('status', JadwalPendaftaran::STATUS_DONE)
             ->whereDate('tanggal', '>=', now()->toDateString())
             ->where(function ($query) use ($user) {
                 $query->whereHas('usulanSkripsi', function ($subQuery) use ($user) {

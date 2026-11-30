@@ -183,6 +183,61 @@ class UsulanSkripsiTest extends TestCase
         $response->assertSee($penguji2->name);
     }
 
+    public function test_create_page_shows_generic_banner_for_regular_draft(): void
+    {
+        [$user, $mahasiswa] = $this->createMahasiswaWithJalur();
+        $kbk = KBK::create([
+            'kode' => 'RPL',
+            'nama' => 'Rekayasa Perangkat Lunak',
+            'deskripsi' => 'RPL',
+            'is_active' => true,
+            'urutan' => 1,
+        ]);
+        $this->createActivePeriode();
+
+        UsulanSkripsi::create([
+            'mahasiswa_id' => $mahasiswa->id,
+            'judul' => 'Draft Topik Sistem Informasi',
+            'deskripsi' => 'Draft awal usulan yang belum selesai dilengkapi.',
+            'kbk_id' => $kbk->id,
+            'jalur' => 'reguler',
+            'status' => 'draft',
+        ]);
+
+        $response = $this->actingAs($user)->get(route('mahasiswa.usulan.create'));
+
+        $response->assertOk();
+        $response->assertSee('Draft Usulan Tersedia');
+        $response->assertDontSee('Draft Jalur Baru Siap Dilanjutkan');
+        $response->assertSee('Draft Topik Sistem Informasi');
+        $response->assertSee('Draft awal usulan yang belum selesai dilengkapi.');
+    }
+
+    public function test_create_page_shows_restart_banner_for_restart_draft(): void
+    {
+        [$user, $mahasiswa] = $this->createMahasiswaWithJalur();
+        $this->createActivePeriode();
+
+        UsulanSkripsi::create([
+            'mahasiswa_id' => $mahasiswa->id,
+            'judul' => 'Draft Pindah Jalur',
+            'deskripsi' => 'Draft usulan baru setelah pindah jalur.',
+            'kbk_id' => null,
+            'jalur' => 'reguler',
+            'status' => 'draft',
+            'attempt_ke' => 2,
+            'is_active' => true,
+        ]);
+
+        $response = $this->actingAs($user)->get(route('mahasiswa.usulan.create'));
+
+        $response->assertOk();
+        $response->assertSee('Draft Jalur Baru Siap Dilanjutkan');
+        $response->assertDontSee('Draft Usulan Tersedia');
+        $response->assertDontSee('value="Draft Pindah Jalur"', false);
+        $response->assertDontSee('Draft usulan baru setelah pindah jalur.');
+    }
+
     private function createMahasiswaWithJalur(): array
     {
         $user = User::factory()->create([

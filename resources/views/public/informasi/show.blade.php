@@ -37,12 +37,20 @@
                         <div class="section-copy whitespace-pre-line text-base text-slate-700">{{ trim($informasi->isi) }}</div>
                     </div>
 
-                    @if ($informasi->file)
+                    @if ($informasi->hasFile())
                         <div class="detail-section">
                             <h3 class="section-title">Lampiran</h3>
-                            <a href="{{ route('public.informasi.download-file', $informasi) }}" class="btn btn-primary">
-                                Download Lampiran
-                            </a>
+                            <div class="rounded-2xl border border-slate-200 bg-slate-50 px-4 py-4">
+                                <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+                                    <div>
+                                        <p class="font-medium text-slate-900">{{ $informasi->getFileName() }}</p>
+                                        <p class="text-sm text-slate-500">{{ number_format($informasi->getFileSize(), 2) }} KB</p>
+                                    </div>
+                                    <div class="flex flex-wrap gap-3">
+                                        <a href="{{ route('public.informasi.download-file', $informasi) }}" class="btn btn-secondary">Download</a>
+                                    </div>
+                                </div>
+                            </div>
                         </div>
                     @endif
                 </section>

@@ -11,11 +11,13 @@ class DatabaseSeeder extends Seeder
         $this->call([
             KBKSeeder::class,
             PeriodeSeeder::class,
+            PersyaratanBerkasSeeder::class,
             UserSeeder::class,
             InformasiSeeder::class,
             PengumumanSeeder::class,
             TopikSkripsiSeeder::class,
             // DemoAkademikSeeder::class,
+            // ScenarioSeeder::class,
         ]);
     }
 }

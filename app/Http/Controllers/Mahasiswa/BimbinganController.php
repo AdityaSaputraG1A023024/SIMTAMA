@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Mahasiswa;
 
 use App\Http\Controllers\Controller;
 use App\Models\Bimbingan;
+use App\Support\ActiveThesis;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -18,7 +19,7 @@ class BimbinganController extends Controller
         $usulan = $mahasiswa->latestApprovedUsulanWithTeam();
 
         $query = Bimbingan::with(['dosen', 'usulanSkripsi'])
-            ->where('mahasiswa_id', $mahasiswa->id);
+            ->when($usulan, fn ($builder) => $builder->where('usulan_skripsi_id', $usulan->id), fn ($builder) => $builder->whereRaw('1 = 0'));
 
         $search = trim($request->string('search')->toString());
         $dateFrom = trim($request->string('date_from')->toString());
@@ -100,6 +101,7 @@ class BimbinganController extends Controller
     {
         $mahasiswa = $request->user()->mahasiswa;
         abort_unless($bimbingan->mahasiswa_id === $mahasiswa->id, 403);
+        ActiveThesis::guardActive($bimbingan->usulanSkripsi);
 
         $bimbingan->load(['dosen', 'usulanSkripsi']);
 
@@ -154,6 +156,7 @@ class BimbinganController extends Controller
         $mahasiswa = $request->user()->mahasiswa;
         abort_unless($bimbingan->mahasiswa_id === $mahasiswa->id, 403);
         abort_if($bimbingan->status !== 'pending', 403);
+        ActiveThesis::guardActive($bimbingan->usulanSkripsi);
 
         $usulan = $mahasiswa->latestApprovedUsulanWithTeam();
 
@@ -170,6 +173,7 @@ class BimbinganController extends Controller
         $mahasiswa = $request->user()->mahasiswa;
         abort_unless($bimbingan->mahasiswa_id === $mahasiswa->id, 403);
         abort_if($bimbingan->status !== 'pending', 403);
+        ActiveThesis::guardActive($bimbingan->usulanSkripsi);
 
         $usulan = $mahasiswa->latestApprovedUsulanWithTeam();
         abort_unless($usulan, 403);
@@ -212,6 +216,7 @@ class BimbinganController extends Controller
         $mahasiswa = $request->user()->mahasiswa;
         abort_unless($bimbingan->mahasiswa_id === $mahasiswa->id, 403);
         abort_if($bimbingan->status !== 'pending', 403);
+        ActiveThesis::guardActive($bimbingan->usulanSkripsi);
 
         if ($bimbingan->file_lampiran) {
             Storage::disk('public')->delete($bimbingan->file_lampiran);

@@ -20,7 +20,11 @@ class UsulanSkripsi extends Model
         'file_proposal',
         'status',
         'is_active',
+        'attempt_ke',
         'catatan_koordinator',
+        'restart_reason_code',
+        'restart_ready_at',
+        'restart_started_at',
         'alasan_penolakan',
         'pembimbing_utama_id',
         'pembimbing_pendamping_id',
@@ -39,17 +43,31 @@ class UsulanSkripsi extends Model
         'team_assigned_at' => 'datetime',
         'team_updated_at' => 'datetime',
         'rejected_at' => 'datetime',
+        'restart_ready_at' => 'datetime',
+        'restart_started_at' => 'datetime',
         'is_active' => 'boolean',
+        'attempt_ke' => 'integer',
     ];
 
     protected static function booted(): void
     {
         static::creating(function (UsulanSkripsi $usulan) {
             if ($usulan->is_active !== null) {
+                $usulan->attempt_ke ??= self::query()
+                    ->withoutArchived()
+                    ->withoutGlobalScopes()
+                    ->where('mahasiswa_id', $usulan->mahasiswa_id)
+                    ->max('attempt_ke') + 1;
+
                 return;
             }
 
             $usulan->is_active = in_array($usulan->status, ['draft', 'submitted', 'under_review', 'approved'], true);
+            $usulan->attempt_ke ??= self::query()
+                ->withoutArchived()
+                ->withoutGlobalScopes()
+                ->where('mahasiswa_id', $usulan->mahasiswa_id)
+                ->max('attempt_ke') + 1;
         });
     }
 
@@ -103,6 +121,11 @@ class UsulanSkripsi extends Model
         return $this->hasMany(PindahJalurRequest::class, 'usulan_lama_id');
     }
 
+    public function resetRequests()
+    {
+        return $this->hasMany(ResetUsulanRequest::class, 'usulan_lama_id');
+    }
+
     public function activeReview()
     {
         return $this->hasOne(ReviewUsulanSkripsi::class)
@@ -120,7 +143,27 @@ class UsulanSkripsi extends Model
         return $this->hasMany(BerkasMahasiswa::class);
     }
 
+    public function penilaianTahap()
+    {
+        return $this->hasMany(PenilaianTahap::class);
+    }
+
+    public function jadwalPendaftaran()
+    {
+        return $this->hasMany(JadwalPendaftaran::class);
+    }
+
+    public function hasilTahap()
+    {
+        return $this->hasMany(HasilTahap::class);
+    }
+
     public function scopeActive($query)
+    {
+        return $query->where($this->getTable().'.is_active', true);
+    }
+
+    public function scopeWithoutArchived($query)
     {
         return $query->where($this->getTable().'.is_active', true);
     }
@@ -128,6 +171,19 @@ class UsulanSkripsi extends Model
     public function isDraft()
     {
         return $this->status === 'draft';
+    }
+
+    public function isRestartDraft(): bool
+    {
+        if (!$this->isDraft()) {
+            return false;
+        }
+
+        return in_array($this->judul, ['Draft Pindah Jalur', 'Draft Usulan Baru'], true)
+            && in_array($this->deskripsi, [
+                'Draft usulan baru setelah pindah jalur.',
+                'Draft usulan baru setelah mahasiswa memulai ulang dari awal.',
+            ], true);
     }
 
     public function isSubmitted()
@@ -153,6 +209,37 @@ class UsulanSkripsi extends Model
     public function isCancelled(): bool
     {
         return $this->status === 'cancelled';
+    }
+
+    public function isInactive(): bool
+    {
+        return !$this->is_active;
+    }
+
+    public function assertActive(): void
+    {
+        if ($this->isInactive()) {
+            abort(403, 'Data usulan yang sudah diarsipkan tidak dapat diakses atau diubah.');
+        }
+    }
+
+    public function requiresManualRestart(): bool
+    {
+        return $this->isCancelled()
+            && filled($this->restart_reason_code)
+            && filled($this->restart_ready_at)
+            && blank($this->restart_started_at);
+    }
+
+    public function restartReasonMessage(): ?string
+    {
+        return match ($this->restart_reason_code) {
+            'pindah_jalur_disetujui' => 'Perubahan jalur sudah disetujui. Anda perlu memulai ulang usulan dari awal pada jalur baru.',
+            'sempro_gagal' => 'Sempro dinyatakan gagal. Anda perlu memulai ulang usulan dari awal.',
+            'sidang_gagal_dua_kali' => 'Sidang dinyatakan gagal dua kali. Anda perlu memulai ulang usulan dari awal.',
+            'evaluasi_publikasi_gagal_dua_kali' => 'Evaluasi publikasi dinyatakan gagal dua kali. Anda perlu memulai ulang usulan dari awal.',
+            default => null,
+        };
     }
 
     public function hasAnyReviewerAssignment(): bool
@@ -208,5 +295,13 @@ class UsulanSkripsi extends Model
     public function hasMultipleReassigns(): bool
     {
         return $this->reassignCount() >= 2;
+    }
+
+    public function resolveRouteBinding($value, $field = null)
+    {
+        return $this->newQuery()
+            ->where($field ?? $this->getRouteKeyName(), $value)
+            ->where('is_active', true)
+            ->firstOrFail();
     }
 }

@@ -31,6 +31,20 @@
             <div class="app-alert app-alert-danger">{{ session('error') }}</div>
         @endif
 
+        <div class="toolbar-card">
+            <form method="GET" class="grid gap-4 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end">
+                <div class="min-w-0">
+                    <label for="search" class="field-label">Cari Pengumuman</label>
+                    <input id="search" type="text" name="search" value="{{ $search ?? '' }}"
+                        placeholder="Cari judul, isi, atau pembuat pengumuman" class="field-input">
+                </div>
+                <div class="mobile-stack-actions lg:justify-end">
+                    <button type="submit" class="btn btn-primary">Cari</button>
+                    <a href="{{ route('pengumuman.index') }}" class="btn btn-secondary">Reset</a>
+                </div>
+            </form>
+        </div>
+
         <div class="space-y-4">
             @forelse ($pengumumanList as $pengumuman)
                 <article class="list-card">
@@ -58,8 +72,10 @@
                 </article>
             @empty
                 <div class="empty-state">
-                    <h3 class="empty-state-title">Belum ada pengumuman</h3>
-                    <p class="empty-state-copy">Pengumuman yang ditujukan untuk Anda akan muncul di sini.</p>
+                    <h3 class="empty-state-title">{{ filled($search ?? '') ? 'Pengumuman tidak ditemukan' : 'Belum ada pengumuman' }}</h3>
+                    <p class="empty-state-copy">
+                        {{ filled($search ?? '') ? 'Coba gunakan kata kunci lain untuk menemukan pengumuman yang Anda cari.' : 'Pengumuman yang ditujukan untuk Anda akan muncul di sini.' }}
+                    </p>
                 </div>
             @endforelse
         </div>

@@ -5,6 +5,9 @@ namespace App\Http\Controllers\Mahasiswa;
 use App\Http\Controllers\Controller;
 use App\Models\BerkasMahasiswa;
 use App\Models\Periode;
+use App\Models\PersyaratanBerkas;
+use App\Services\BerkasRequirementService;
+use App\Support\ActiveThesis;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -12,39 +15,28 @@ use Illuminate\View\View;
 
 class PendaftaranEvaluasiPublikasiController extends Controller
 {
-    private const BERKAS_ITEMS = [
-        'surat_keterangan_syarat' => 'Surat keterangan telah melengkapi syarat ujian skripsi dari Koordinator Prodi',
-        'loa' => 'LoA (Letter of Acceptance)',
-        'korespondensi_jurnal' => 'Korespondensi Jurnal',
-        'bukti_ukt' => 'Bukti Pembayaran UKT Terakhir (Asli)',
-        'surat_rekomendasi_ujian' => 'Surat rekomendasi ujian skripsi dari PU & PP + Kartu Bimbingan (kertas kambing)',
-        'surat_bebas_pinjam' => 'Surat bebas pinjam alat Lab Komputer Informatika',
-        'transkrip_sementara' => 'Transkrip nilai sementara',
-        'krs_terakhir' => 'KRS Terakhir',
-        'fotokopi_ktm' => 'Fotokopi KTM',
-        'surat_keorisinalitas' => 'Surat pernyataan keorisinalitas Judul Skripsi',
-        'sertifikat_toefl' => 'Sertifikat TOEFL (Asli) minimal 427 dari UPT Bahasa Inggris',
-        'surat_bebas_matkul' => 'Surat pernyataan bebas matakuliah bermaterai',
-        'hasil_turnitin_gkm' => 'Hasil Turnitin dan GKM',
-        'naskah' => 'Naskah',
-    ];
+    public function __construct(
+        private readonly BerkasRequirementService $berkasRequirementService,
+    ) {
+    }
 
     public function status(Request $request): View
     {
         $mahasiswa = $request->user()->mahasiswa;
+        $usulan = $mahasiswa->latestActiveUsulan();
         $periode = Periode::byJenis('evaluasi_publikasi');
 
-        $berkas = $this->getEvaluasiBerkas($mahasiswa->id);
-        $finalStatus = $this->resolveFinalStatus($berkas);
-        $canSubmit = $this->canSubmit($mahasiswa, $periode, $berkas);
-        $blockReason = $this->blockReason($mahasiswa, $periode, $berkas);
+        $stageData = $this->berkasRequirementService->resolveStageData($usulan, PersyaratanBerkas::TAHAP_EVALUASI_PUBLIKASI);
+        $canSubmit = $this->canSubmit($mahasiswa, $usulan, $periode, $stageData);
+        $blockReason = $this->blockReason($mahasiswa, $usulan, $periode, $stageData);
 
         return view('mahasiswa.pendaftaran.evaluasi-publikasi.status', [
             'mahasiswa' => $mahasiswa,
             'periode' => $periode,
-            'berkasItems' => self::BERKAS_ITEMS,
-            'berkas' => $berkas,
-            'finalStatus' => $finalStatus,
+            'requirements' => $stageData['requirements'],
+            'berkasByRequirement' => $stageData['items'],
+            'historyBerkas' => $stageData['history'],
+            'finalStatus' => $stageData['status'],
             'canSubmit' => $canSubmit,
             'blockReason' => $blockReason,
         ]);
@@ -53,19 +45,19 @@ class PendaftaranEvaluasiPublikasiController extends Controller
     public function create(Request $request): View
     {
         $mahasiswa = $request->user()->mahasiswa;
+        $usulan = $mahasiswa->latestActiveUsulan();
         $periode = Periode::byJenis('evaluasi_publikasi');
-        $berkas = $this->getEvaluasiBerkas($mahasiswa->id);
-        $rejectedLabels = $this->getRejectedLabels($berkas);
+        $stageData = $this->berkasRequirementService->resolveStageData($usulan, PersyaratanBerkas::TAHAP_EVALUASI_PUBLIKASI);
 
-        $canSubmit = $this->canSubmit($mahasiswa, $periode, $berkas);
-        $blockReason = $this->blockReason($mahasiswa, $periode, $berkas);
+        $canSubmit = $this->canSubmit($mahasiswa, $usulan, $periode, $stageData);
+        $blockReason = $this->blockReason($mahasiswa, $usulan, $periode, $stageData);
 
         return view('mahasiswa.pendaftaran.evaluasi-publikasi.create', [
             'mahasiswa' => $mahasiswa,
             'periode' => $periode,
-            'berkasItems' => self::BERKAS_ITEMS,
-            'berkas' => $berkas,
-            'rejectedLabels' => $rejectedLabels,
+            'requirements' => $stageData['requirements'],
+            'berkasByRequirement' => $stageData['items'],
+            'historyBerkas' => $stageData['history'],
             'canSubmit' => $canSubmit,
             'blockReason' => $blockReason,
         ]);
@@ -74,59 +66,46 @@ class PendaftaranEvaluasiPublikasiController extends Controller
     public function store(Request $request): RedirectResponse
     {
         $mahasiswa = $request->user()->mahasiswa;
+        $usulan = $mahasiswa->latestActiveUsulan();
         $periode = Periode::byJenis('evaluasi_publikasi');
-        $berkas = $this->getEvaluasiBerkas($mahasiswa->id);
+        $stageData = $this->berkasRequirementService->resolveStageData($usulan, PersyaratanBerkas::TAHAP_EVALUASI_PUBLIKASI);
 
-        if (!$this->canSubmit($mahasiswa, $periode, $berkas)) {
+        if (!$this->canSubmit($mahasiswa, $usulan, $periode, $stageData)) {
             return redirect()
                 ->route('mahasiswa.pendaftaran.evaluasi-publikasi.status')
-                ->with('error', $this->blockReason($mahasiswa, $periode, $berkas));
+                ->with('error', $this->blockReason($mahasiswa, $usulan, $periode, $stageData));
         }
 
+        ActiveThesis::guardActive($usulan);
+
         $rules = [];
-        $rejectedLabels = $this->getRejectedLabels($berkas);
-        $hasExisting = $berkas->isNotEmpty();
-
-        foreach (self::BERKAS_ITEMS as $key => $label) {
-            if (!$hasExisting) {
-                $rules[$key] = ['required', 'file', 'mimes:pdf', 'max:10240'];
-                continue;
-            }
-
-            if (in_array($label, $rejectedLabels, true)) {
-                $rules[$key] = ['required', 'file', 'mimes:pdf', 'max:10240'];
-            } else {
-                $rules[$key] = ['prohibited'];
-            }
+        foreach ($stageData['requirements'] as $requirement) {
+            $currentItem = $stageData['items']->get($requirement->id);
+            $rules[$requirement->kode] = !$currentItem || $currentItem->status === 'rejected'
+                ? ['required', 'file', 'mimes:pdf', 'max:10240']
+                : ['prohibited'];
         }
 
         $validated = $request->validate($rules);
 
-        foreach (self::BERKAS_ITEMS as $input => $label) {
-            if ($hasExisting && !in_array($label, $rejectedLabels, true)) {
+        foreach ($stageData['requirements'] as $requirement) {
+            $currentItem = $stageData['items']->get($requirement->id);
+            if ($currentItem && $currentItem->status !== 'rejected') {
                 continue;
             }
 
-            $file = $validated[$input];
-            $path = $file->store("evaluasi-publikasi/{$mahasiswa->id}", 'public');
-
-            $existing = BerkasMahasiswa::where('mahasiswa_id', $mahasiswa->id)
-                ->where('jenis_berkas', 'evaluasi_publikasi')
-                ->where('nama_berkas', $label)
-                ->first();
+            $file = $validated[$requirement->kode];
+            $path = $file->store($this->berkasRequirementService->uploadDirectory(PersyaratanBerkas::TAHAP_EVALUASI_PUBLIKASI)."/{$mahasiswa->id}", 'public');
+            $existing = $this->berkasRequirementService->matchExistingUpload($usulan, $requirement);
 
             if ($existing && $existing->file_path) {
                 Storage::disk('public')->delete($existing->file_path);
             }
 
-            BerkasMahasiswa::updateOrCreate(
-                [
-                    'mahasiswa_id' => $mahasiswa->id,
-                    'jenis_berkas' => 'evaluasi_publikasi',
-                    'nama_berkas' => $label,
-                ],
-                [
-                    'usulan_skripsi_id' => $mahasiswa->latestApprovedUsulanWithTeam()?->id,
+            if ($existing) {
+                $existing->update([
+                    'persyaratan_berkas_id' => $requirement->id,
+                    'nama_berkas' => $requirement->nama,
                     'file_path' => $path,
                     'file_name' => $file->getClientOriginalName(),
                     'file_size' => $file->getSize(),
@@ -134,8 +113,24 @@ class PendaftaranEvaluasiPublikasiController extends Controller
                     'catatan_admin' => null,
                     'uploaded_at' => now(),
                     'validated_at' => null,
-                ]
-            );
+                ]);
+                continue;
+            }
+
+            BerkasMahasiswa::create([
+                'mahasiswa_id' => $mahasiswa->id,
+                'usulan_skripsi_id' => $usulan->id,
+                'jenis_berkas' => PersyaratanBerkas::TAHAP_EVALUASI_PUBLIKASI,
+                'persyaratan_berkas_id' => $requirement->id,
+                'nama_berkas' => $requirement->nama,
+                'file_path' => $path,
+                'file_name' => $file->getClientOriginalName(),
+                'file_size' => $file->getSize(),
+                'status' => 'pending',
+                'catatan_admin' => null,
+                'uploaded_at' => now(),
+                'validated_at' => null,
+            ]);
         }
 
         return redirect()
@@ -143,40 +138,13 @@ class PendaftaranEvaluasiPublikasiController extends Controller
             ->with('success', 'Berkas evaluasi publikasi berhasil dikirim.');
     }
 
-    private function getEvaluasiBerkas(int $mahasiswaId)
-    {
-        return BerkasMahasiswa::where('mahasiswa_id', $mahasiswaId)
-            ->where('jenis_berkas', 'evaluasi_publikasi')
-            ->get()
-            ->keyBy('nama_berkas');
-    }
-
-    private function resolveFinalStatus($berkas): string
-    {
-        if ($berkas->isEmpty()) {
-            return 'none';
-        }
-
-        $hasRejected = $berkas->contains(fn ($item) => $item->status === 'rejected');
-        if ($hasRejected) {
-            return 'rejected';
-        }
-
-        $hasPending = $berkas->contains(fn ($item) => $item->status === 'pending');
-        if ($hasPending) {
-            return 'pending';
-        }
-
-        return 'approved';
-    }
-
-    private function canSubmit($mahasiswa, ?Periode $periode, $berkas): bool
+    private function canSubmit($mahasiswa, $usulan, ?Periode $periode, array $stageData): bool
     {
         if (!$mahasiswa->isJalurPublikasi()) {
             return false;
         }
 
-        if (!$mahasiswa->latestApprovedUsulanWithTeam()) {
+        if (!$usulan || !$usulan->isApproved() || !$usulan->hasCompleteTeam()) {
             return false;
         }
 
@@ -184,25 +152,28 @@ class PendaftaranEvaluasiPublikasiController extends Controller
             return false;
         }
 
-        if ($berkas->isEmpty()) {
-            return true;
-        }
-
-        $hasPending = $berkas->contains(fn ($item) => $item->status === 'pending');
-        if ($hasPending) {
+        if ($stageData['requirements']->isEmpty()) {
             return false;
         }
 
-        return $berkas->contains(fn ($item) => $item->status === 'rejected');
+        if ($stageData['has_pending']) {
+            return false;
+        }
+
+        if ($stageData['items']->filter()->isEmpty()) {
+            return true;
+        }
+
+        return $stageData['missing']->isNotEmpty() || $stageData['rejected']->isNotEmpty();
     }
 
-    private function blockReason($mahasiswa, ?Periode $periode, $berkas): string
+    private function blockReason($mahasiswa, $usulan, ?Periode $periode, array $stageData): string
     {
         if (!$mahasiswa->isJalurPublikasi()) {
             return 'Pendaftaran evaluasi publikasi hanya tersedia untuk jalur publikasi.';
         }
 
-        if (!$mahasiswa->latestApprovedUsulanWithTeam()) {
+        if (!$usulan || !$usulan->isApproved() || !$usulan->hasCompleteTeam()) {
             return 'Pendaftaran evaluasi publikasi hanya tersedia jika usulan sudah approved dan pembimbing sudah ditetapkan.';
         }
 
@@ -214,27 +185,18 @@ class PendaftaranEvaluasiPublikasiController extends Controller
             return 'Periode evaluasi publikasi belum dibuka.';
         }
 
-        if (!$berkas->isEmpty()) {
-            $hasPending = $berkas->contains(fn ($item) => $item->status === 'pending');
-            if ($hasPending) {
-                return 'Masih ada berkas evaluasi publikasi yang sedang diproses. Ajukan ulang hanya setelah semua berkas divalidasi.';
-            }
+        if ($stageData['requirements']->isEmpty()) {
+            return 'Belum ada requirement berkas aktif untuk evaluasi publikasi.';
+        }
 
-            $hasRejected = $berkas->contains(fn ($item) => $item->status === 'rejected');
-            if (!$hasRejected) {
-                return 'Semua berkas evaluasi publikasi sudah disetujui.';
-            }
+        if ($stageData['has_pending']) {
+            return 'Masih ada berkas evaluasi publikasi yang sedang diproses. Ajukan ulang hanya setelah semua berkas divalidasi.';
+        }
+
+        if ($stageData['missing']->isEmpty() && $stageData['rejected']->isEmpty()) {
+            return 'Semua berkas evaluasi publikasi aktif sudah disetujui.';
         }
 
         return '';
-    }
-
-    private function getRejectedLabels($berkas): array
-    {
-        return $berkas
-            ->filter(fn ($item) => $item->status === 'rejected')
-            ->pluck('nama_berkas')
-            ->values()
-            ->all();
     }
 }

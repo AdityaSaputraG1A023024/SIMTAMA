@@ -121,9 +121,11 @@
                     </div>
                 </div>
 
-                <a href="{{ $backUrl }}" class="inline-flex items-center justify-center rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50">
-                    Kembali
-                </a>
+                <div class="flex flex-col gap-2 sm:flex-row">
+                    <a href="{{ $backUrl }}" class="inline-flex items-center justify-center rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50">
+                        Kembali
+                    </a>
+                </div>
             </div>
 
             <div class="mt-6 border-t border-slate-100 pt-6">

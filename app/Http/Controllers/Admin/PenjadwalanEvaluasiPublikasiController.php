@@ -8,6 +8,9 @@ use App\Models\JadwalPendaftaran;
 use App\Models\JadwalPemberitahuan;
 use App\Models\JadwalPendaftaranLog;
 use App\Models\Mahasiswa;
+use App\Models\UsulanSkripsi;
+use App\Services\PenilaianTahapService;
+use App\Support\ActiveThesis;
 use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -15,6 +18,10 @@ use Illuminate\View\View;
 
 class PenjadwalanEvaluasiPublikasiController extends Controller
 {
+    public function __construct(private readonly PenilaianTahapService $penilaianTahapService)
+    {
+    }
+
     public function index(Request $request): View
     {
         $search = trim($request->string('search')->toString());
@@ -26,12 +33,15 @@ class PenjadwalanEvaluasiPublikasiController extends Controller
             ->selectSub(
                 BerkasMahasiswa::query()
                     ->selectRaw('MAX(uploaded_at)')
-                    ->whereColumn('berkas_mahasiswa.mahasiswa_id', 'mahasiswa.id')
+                    ->join('usulan_skripsi', 'usulan_skripsi.id', '=', 'berkas_mahasiswa.usulan_skripsi_id')
+                    ->whereColumn('usulan_skripsi.mahasiswa_id', 'mahasiswa.id')
+                    ->where('usulan_skripsi.is_active', true)
                     ->where('jenis_berkas', 'evaluasi_publikasi'),
                 'latest_evaluasi_uploaded_at'
             )
             ->join('users', 'users.id', '=', 'mahasiswa.user_id')
-            ->whereHas('berkas', fn ($q) => $q->where('jenis_berkas', 'evaluasi_publikasi'))
+            ->whereHas('usulanSkripsi', fn ($query) => $query->where('is_active', true))
+            ->whereHas('berkas', fn ($q) => $q->where('jenis_berkas', 'evaluasi_publikasi')->whereHas('usulanSkripsi', fn ($usulanQuery) => $usulanQuery->where('is_active', true)))
             ->with([
                 'user',
                 'latestApprovedUsulanWithTeamRelation.pembimbingUtama',
@@ -40,9 +50,9 @@ class PenjadwalanEvaluasiPublikasiController extends Controller
                 'latestApprovedUsulanWithTeamRelation.penguji2',
             ])
             ->withCount([
-                'berkas as evaluasi_total' => fn ($q) => $q->where('jenis_berkas', 'evaluasi_publikasi'),
-                'berkas as evaluasi_pending' => fn ($q) => $q->where('jenis_berkas', 'evaluasi_publikasi')->where('status', 'pending'),
-                'berkas as evaluasi_rejected' => fn ($q) => $q->where('jenis_berkas', 'evaluasi_publikasi')->where('status', 'rejected'),
+                'berkas as evaluasi_total' => fn ($q) => $q->where('jenis_berkas', 'evaluasi_publikasi')->whereHas('usulanSkripsi', fn ($usulanQuery) => $usulanQuery->where('is_active', true)),
+                'berkas as evaluasi_pending' => fn ($q) => $q->where('jenis_berkas', 'evaluasi_publikasi')->where('status', 'pending')->whereHas('usulanSkripsi', fn ($usulanQuery) => $usulanQuery->where('is_active', true)),
+                'berkas as evaluasi_rejected' => fn ($q) => $q->where('jenis_berkas', 'evaluasi_publikasi')->where('status', 'rejected')->whereHas('usulanSkripsi', fn ($usulanQuery) => $usulanQuery->where('is_active', true)),
             ]);
 
         if ($search !== '') {
@@ -54,7 +64,8 @@ class PenjadwalanEvaluasiPublikasiController extends Controller
 
         if ($dateFrom !== '' || $dateTo !== '') {
             $query->whereHas('jadwalPendaftaran', function ($jadwalQuery) use ($dateFrom, $dateTo) {
-                $jadwalQuery->where('jenis', 'evaluasi_publikasi');
+                $jadwalQuery->where('jenis', 'evaluasi_publikasi')
+                    ->whereHas('usulanSkripsi', fn ($usulanQuery) => $usulanQuery->where('is_active', true));
                 if ($dateFrom !== '') {
                     $jadwalQuery->whereDate('tanggal', '>=', $dateFrom);
                 }
@@ -73,6 +84,7 @@ class PenjadwalanEvaluasiPublikasiController extends Controller
 
         $jadwalMap = JadwalPendaftaran::whereIn('mahasiswa_id', $mahasiswaList->pluck('id'))
             ->where('jenis', 'evaluasi_publikasi')
+            ->whereHas('usulanSkripsi', fn ($query) => $query->where('is_active', true))
             ->get()
             ->keyBy('mahasiswa_id');
 
@@ -88,6 +100,7 @@ class PenjadwalanEvaluasiPublikasiController extends Controller
     public function edit(Mahasiswa $mahasiswa): View
     {
         $jadwal = $this->getOrCreateJadwal($mahasiswa);
+        abort_if($jadwal->status === JadwalPendaftaran::STATUS_SCHEDULED, 403, 'Jadwal yang sudah selesai tidak dapat diubah admin.');
         $this->syncDosenFields($jadwal, $mahasiswa);
 
         return view('admin.penjadwalan.evaluasi-publikasi.edit', [
@@ -105,6 +118,7 @@ class PenjadwalanEvaluasiPublikasiController extends Controller
     public function update(Request $request, Mahasiswa $mahasiswa): RedirectResponse
     {
         $jadwal = $this->getOrCreateJadwal($mahasiswa);
+        abort_if($jadwal->status === JadwalPendaftaran::STATUS_SCHEDULED, 403, 'Jadwal yang sudah selesai tidak dapat diubah admin.');
         $oldStatus = $jadwal->status;
         $oldTanggal = $jadwal->tanggal;
         $oldJamMulai = $jadwal->jam_mulai;
@@ -141,7 +155,7 @@ class PenjadwalanEvaluasiPublikasiController extends Controller
                 },
             ],
             'ruang' => ['nullable', 'string', 'max:100'],
-            'status' => ['required', 'in:pending,done,rescheduled,cancelled,scheduled'],
+            'status' => ['required', 'in:pending,done,cancelled,scheduled'],
         ]);
 
         $usulan = $mahasiswa->latestApprovedUsulanWithTeam();
@@ -169,17 +183,16 @@ class PenjadwalanEvaluasiPublikasiController extends Controller
 
     private function getOrCreateJadwal(Mahasiswa $mahasiswa): JadwalPendaftaran
     {
-        $latestBerkas = BerkasMahasiswa::where('mahasiswa_id', $mahasiswa->id)
-            ->where('jenis_berkas', 'evaluasi_publikasi')
+        $usulan = $this->activeUsulanOrFail($mahasiswa);
+        $latestBerkas = ActiveThesis::stageBerkasQuery($usulan, 'evaluasi_publikasi')
             ->orderByDesc('uploaded_at')
             ->orderByDesc('id')
             ->first();
 
         abort_if(!$latestBerkas, 404);
+        ActiveThesis::guardActive($usulan);
 
-        $usulan = $mahasiswa->latestApprovedUsulanWithTeam();
-
-        return JadwalPendaftaran::firstOrCreate(
+        $jadwal = JadwalPendaftaran::firstOrCreate(
             [
                 'mahasiswa_id' => $mahasiswa->id,
                 'usulan_skripsi_id' => $latestBerkas->usulan_skripsi_id,
@@ -194,6 +207,12 @@ class PenjadwalanEvaluasiPublikasiController extends Controller
                 'penguji_2' => $usulan?->penguji2?->name,
             ]
         );
+
+        if ($usulan?->hasCompleteTeam()) {
+            $this->penilaianTahapService->createAssignmentsFromJadwal($jadwal);
+        }
+
+        return $jadwal;
     }
 
     private function syncDosenFields(JadwalPendaftaran $jadwal, Mahasiswa $mahasiswa): void
@@ -281,12 +300,19 @@ class PenjadwalanEvaluasiPublikasiController extends Controller
 
         if (in_array($nextStatus, [
             JadwalPendaftaran::STATUS_DONE,
-            JadwalPendaftaran::STATUS_RESCHEDULED,
             JadwalPendaftaran::STATUS_SCHEDULED,
         ], true)) {
             return $jadwal->scheduled_at ?? now();
         }
 
         return $jadwal->scheduled_at;
+    }
+
+    private function activeUsulanOrFail(Mahasiswa $mahasiswa): UsulanSkripsi
+    {
+        $usulan = $mahasiswa->latestActiveUsulan();
+        abort_unless($usulan, 404);
+
+        return $usulan;
     }
 }

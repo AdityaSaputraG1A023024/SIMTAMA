@@ -58,7 +58,7 @@ class PindahJalurWorkflow
         }
 
         $hasSubmittedSempro = BerkasMahasiswa::query()
-            ->where('mahasiswa_id', $mahasiswa->id)
+            ->where('usulan_skripsi_id', $activeUsulan?->id)
             ->where('jenis_berkas', 'sempro')
             ->exists();
 
@@ -154,19 +154,15 @@ class PindahJalurWorkflow
                 'jalur_selected_at' => now(),
             ]);
 
-            UsulanSkripsi::create([
-                'mahasiswa_id' => $mahasiswa->id,
-                'judul' => 'Draft Pindah Jalur',
-                'deskripsi' => 'Draft usulan baru setelah pindah jalur.',
-                'kbk_id' => null,
-                'jalur' => $request->jalur_baru,
-                'status' => 'draft',
-                'is_active' => true,
-            ]);
-
             $request->update([
                 'status' => 'disetujui',
                 'disetujui_oleh' => $koordinator->id,
+            ]);
+
+            $usulanLama->update([
+                'restart_reason_code' => 'pindah_jalur_disetujui',
+                'restart_ready_at' => now(),
+                'restart_started_at' => null,
             ]);
 
             return $request->fresh(['mahasiswa', 'usulanLama', 'approvedBy']);

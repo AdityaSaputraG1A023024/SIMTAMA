@@ -11,7 +11,7 @@
         <section class="space-y-3">
             <div class="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
                 <div class="max-w-3xl">
-                    <p class="text-xs font-semibold uppercase tracking-[0.24em] text-slate-500">Tahap 1 dari 3</p>
+                    <p class="text-xs font-semibold uppercase tracking-[0.24em] text-slate-500">Tahap 1 dari 2</p>
                     <h2 class="mt-1 text-2xl font-semibold text-slate-900">Cek Kelayakan Tugas Akhir</h2>
                     <p class="mt-2 text-sm leading-6 text-slate-600">
                         Jawab semua pertanyaan berikut. Anda bisa lanjut ke pemilihan jalur hanya jika seluruh jawaban adalah <strong>Ya</strong>.
@@ -33,23 +33,6 @@
                         <p class="mt-1 font-semibold">Belum pernah dicek</p>
                         <p class="mt-1 text-xs text-slate-500">Hasil akan muncul setelah form dikirim.</p>
                     @endif
-                </div>
-            </div>
-
-            <div class="overflow-hidden rounded-xl border border-slate-200 bg-white">
-                <div class="grid divide-y divide-slate-200 sm:grid-cols-3 sm:divide-x sm:divide-y-0">
-                    <div class="px-4 py-3">
-                        <p class="text-xs font-semibold uppercase tracking-wide text-slate-500">Langkah 1</p>
-                        <p class="mt-1 text-sm font-medium text-slate-900">Cek eligibility</p>
-                    </div>
-                    <div class="px-4 py-3">
-                        <p class="text-xs font-semibold uppercase tracking-wide text-slate-500">Langkah 2</p>
-                        <p class="mt-1 text-sm text-slate-600">Pilih jalur skripsi</p>
-                    </div>
-                    <div class="px-4 py-3">
-                        <p class="text-xs font-semibold uppercase tracking-wide text-slate-500">Langkah 3</p>
-                        <p class="mt-1 text-sm text-slate-600">Ajukan usulan skripsi</p>
-                    </div>
                 </div>
             </div>
         </section>
@@ -135,14 +118,6 @@
                     </button>
                 </div>
             </form>
-        </section>
-
-        <section class="rounded-xl border border-slate-200 bg-white px-4 py-4 sm:px-6">
-            <div class="grid gap-3 text-sm text-slate-600 md:grid-cols-3">
-                <p>Data pada halaman ini bersifat self-assessment dan waktu pengecekan terakhir akan disimpan oleh sistem.</p>
-                <p>Jika belum memenuhi syarat, Anda bisa melakukan pengecekan ulang setelah kondisi akademik terpenuhi.</p>
-                <p>Tampilan dibuat lebih ringkas agar pengisian lebih fokus dan tetap nyaman digunakan di layar mobile.</p>
-            </div>
         </section>
     </div>
 @endsection

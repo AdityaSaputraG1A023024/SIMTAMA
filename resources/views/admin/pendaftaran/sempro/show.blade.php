@@ -14,7 +14,7 @@
                 <p class="mt-1 text-gray-600">{{ $mahasiswa->user?->name }} ({{ $mahasiswa->npm }})</p>
             </div>
             <div class="flex items-center gap-3">
-                @if($berkas->contains(fn ($item) => $item->status !== 'approved'))
+                @if($canValidateAll)
                     <form method="POST" action="{{ route('admin.pendaftaran.sempro.validate-all', $mahasiswa) }}">
                         @csrf
                         <button type="submit" class="rounded-lg bg-green-600 px-4 py-2 text-sm font-semibold text-white hover:bg-green-700">
@@ -56,10 +56,12 @@
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-gray-200 bg-white">
-                        @foreach($berkasItems as $label)
-                            @php($item = $berkas->get($label))
+                        @foreach($requirements as $requirement)
+                            @php($item = $berkasByRequirement->get($requirement->id))
                             <tr class="align-top hover:bg-gray-50">
-                                <td class="px-4 py-3 text-sm text-gray-900">{{ $label }}</td>
+                                <td class="px-4 py-3 text-sm text-gray-900">
+                                    <p class="font-medium">{{ $requirement->nama }}</p>
+                                </td>
                                 <td class="px-4 py-3">
                                     <span class="inline-flex items-center rounded-full px-2.5 py-1 text-xs font-semibold uppercase tracking-wide ring-1 ring-inset
                                         @if(($item?->status) === 'approved') bg-green-100 text-green-700 ring-green-200
@@ -109,5 +111,29 @@
                 </table>
             </div>
         </div>
+
+        @if($historyBerkas->isNotEmpty())
+            <div class="rounded-xl border border-amber-200 bg-white shadow-sm">
+                <div class="border-b border-amber-200 bg-amber-50 px-4 py-3">
+                    <h3 class="text-sm font-semibold text-amber-900">Histori Requirement Nonaktif</h3>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="min-w-full divide-y divide-amber-100">
+                        <tbody class="divide-y divide-amber-100 bg-white">
+                            @foreach($historyBerkas as $item)
+                                <tr>
+                                    <td class="px-4 py-3 text-sm text-slate-800">{{ $item->nama_berkas }}</td>
+                                    <td class="px-4 py-3 text-sm text-slate-600">{{ $item->status }}</td>
+                                    <td class="px-4 py-3 text-right text-sm">
+                                        <a href="{{ route('berkas-mahasiswa.preview', $item) }}" target="_blank" class="text-blue-600 hover:underline">Preview</a>
+                                        <a href="{{ route('berkas-mahasiswa.download', $item) }}" class="ml-2 text-slate-700 hover:underline">Download</a>
+                                    </td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        @endif
     </div>
 @endsection

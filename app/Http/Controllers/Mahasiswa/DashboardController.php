@@ -6,8 +6,10 @@ use App\Http\Controllers\Controller;
 use App\Models\BerkasMahasiswa;
 use App\Models\JadwalPendaftaran;
 use App\Models\Mahasiswa;
+use App\Models\ResetUsulanRequest;
 use App\Models\User;
 use App\Models\UsulanSkripsi;
+use App\Support\ActiveThesis;
 use Illuminate\Database\Eloquent\Model;
 use Carbon\Carbon;
 
@@ -21,11 +23,7 @@ class DashboardController extends Controller
         $mahasiswa = $user->mahasiswa;
 
         /** @var UsulanSkripsi|null $usulanAktif */
-        $usulanAktif = $mahasiswa->activeUsulan()
-            ->with(['kbk', 'pembimbingUtama', 'pembimbingPendamping'])
-            ->latest('submitted_at')
-            ->latest('id')
-            ->first();
+        $usulanAktif = ActiveThesis::activeUsulan($mahasiswa, ['kbk', 'pembimbingUtama', 'pembimbingPendamping']);
 
         $totalBimbingan = 0;
         $bimbinganApproved = 0;
@@ -36,11 +34,8 @@ class DashboardController extends Controller
         }
 
         $upcomingJadwal = JadwalPendaftaran::query()
-            ->where('mahasiswa_id', $mahasiswa->id)
-            ->whereIn('status', [
-                JadwalPendaftaran::STATUS_DONE,
-                JadwalPendaftaran::STATUS_RESCHEDULED,
-            ])
+            ->when($usulanAktif, fn ($query) => $query->where('usulan_skripsi_id', $usulanAktif->id), fn ($query) => $query->whereRaw('1 = 0'))
+            ->where('status', JadwalPendaftaran::STATUS_DONE)
             ->whereDate('tanggal', '>=', Carbon::today())
             ->orderBy('tanggal')
             ->orderBy('jam_mulai')
@@ -55,8 +50,7 @@ class DashboardController extends Controller
 
         /** @var Model $berkasSummary */
         $berkasSummary = BerkasMahasiswa::query()
-            ->where('mahasiswa_id', $mahasiswa->id)
-            ->when($usulanAktif, fn ($query) => $query->where('usulan_skripsi_id', $usulanAktif->id))
+            ->when($usulanAktif, fn ($query) => $query->where('usulan_skripsi_id', $usulanAktif->id), fn ($query) => $query->whereRaw('1 = 0'))
             ->selectRaw("SUM(CASE WHEN jenis_berkas = 'sempro' THEN 1 ELSE 0 END) as sempro_count")
             ->selectRaw("SUM(CASE WHEN jenis_berkas = 'semhas' THEN 1 ELSE 0 END) as semhas_count")
             ->selectRaw("SUM(CASE WHEN jenis_berkas = 'sidang' THEN 1 ELSE 0 END) as sidang_count")
@@ -240,6 +234,31 @@ class DashboardController extends Controller
         }
 
         if (! $usulanAktif) {
+            $restartableUsulan = $mahasiswa->usulanSkripsi()
+                ->where('status', 'cancelled')
+                ->whereNotNull('restart_reason_code')
+                ->whereNotNull('restart_ready_at')
+                ->whereNull('restart_started_at')
+                ->latest('restart_ready_at')
+                ->latest('id')
+                ->first();
+
+            if ($restartableUsulan) {
+                $approvedResetRequest = ResetUsulanRequest::query()
+                    ->where('mahasiswa_id', $mahasiswa->id)
+                    ->where('usulan_lama_id', $restartableUsulan->id)
+                    ->where('status', 'disetujui')
+                    ->exists();
+
+                return [
+                    'label' => $approvedResetRequest ? 'Konfirmasi Reset Usulan' : 'Pantau Status Reset',
+                    'route' => route('mahasiswa.usulan.index'),
+                    'helper' => $approvedResetRequest
+                        ? 'Reset sudah disetujui. Klik OK, lanjutkan untuk membuat draft baru.'
+                        : ($restartableUsulan->restartReasonMessage() ?? 'Pantau proses reset usulan Anda.'),
+                ];
+            }
+
             return [
                 'label' => 'Ajukan Usulan Skripsi',
                 'route' => route('mahasiswa.usulan.create'),

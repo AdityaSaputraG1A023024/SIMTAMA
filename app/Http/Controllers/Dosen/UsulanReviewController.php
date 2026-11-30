@@ -22,6 +22,7 @@ class UsulanReviewController extends Controller
             'activeReviews' => ReviewUsulanSkripsi::with(['usulanSkripsi.mahasiswa.user', 'usulanSkripsi.kbk'])
                 ->where('reviewer_id', $user->id)
                 ->active()
+                ->whereHas('usulanSkripsi', fn ($query) => $query->where('is_active', true))
                 ->when($search !== '', function ($query) use ($search) {
                     $query->whereHas('usulanSkripsi', function ($usulanQuery) use ($search) {
                         $usulanQuery
@@ -62,6 +63,7 @@ class UsulanReviewController extends Controller
             'historyReviews' => ReviewUsulanSkripsi::with(['usulanSkripsi.mahasiswa.user', 'usulanSkripsi.kbk'])
                 ->where('reviewer_id', $user->id)
                 ->whereIn('status_review', ['approved', 'rejected', 'cancelled'])
+                ->whereHas('usulanSkripsi', fn ($query) => $query->where('is_active', true))
                 ->when($search !== '', function ($query) use ($search) {
                     $query->where(function ($reviewQuery) use ($search) {
                         $reviewQuery
@@ -111,6 +113,7 @@ class UsulanReviewController extends Controller
     public function show(ReviewUsulanSkripsi $review): View
     {
         abort_unless($review->reviewer_id === auth()->id(), 403);
+        $review->usulanSkripsi?->assertActive();
 
         $review->load([
             'usulanSkripsi.mahasiswa.user',
@@ -127,6 +130,7 @@ class UsulanReviewController extends Controller
     public function submit(Request $request, ReviewUsulanSkripsi $review): RedirectResponse
     {
         abort_unless($review->reviewer_id === auth()->id(), 403);
+        $review->usulanSkripsi?->assertActive();
 
         if (!$review->isAssigned()) {
             return redirect()

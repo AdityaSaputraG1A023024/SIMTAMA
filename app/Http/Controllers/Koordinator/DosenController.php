@@ -25,15 +25,15 @@ class DosenController extends Controller
 
         $query = User::query()
             ->select('users.*')
-            ->dosenOnly()
+            ->dosenDanKoordinator()
             ->with('kbk')
             ->withCount([
-                'assignedUsulanReviews as reviewer_aktif_count' => fn ($q) => $q->where('status_review', 'assigned'),
-                'assignedUsulanReviews as reviewer_selesai_count' => fn ($q) => $q->whereIn('status_review', ['approved', 'rejected']),
-                'pembimbingUtamaUsulan as pembimbing_utama_count',
-                'pembimbingPendampingUsulan as pembimbing_pendamping_count',
-                'pengujiSatuUsulan as penguji_satu_count',
-                'pengujiDuaUsulan as penguji_dua_count',
+                'assignedUsulanReviews as reviewer_aktif_count' => fn ($q) => $q->where('status_review', 'assigned')->whereHas('usulanSkripsi', fn($subQ) => $subQ->where('is_active', true)),
+                'assignedUsulanReviews as reviewer_selesai_count' => fn ($q) => $q->whereIn('status_review', ['approved', 'rejected'])->whereHas('usulanSkripsi', fn($subQ) => $subQ->where('is_active', true)),
+                'pembimbingUtamaUsulan as pembimbing_utama_count' => fn($q) => $q->where('is_active', true),
+                'pembimbingPendampingUsulan as pembimbing_pendamping_count' => fn($q) => $q->where('is_active', true),
+                'pengujiSatuUsulan as penguji_satu_count' => fn($q) => $q->where('is_active', true),
+                'pengujiDuaUsulan as penguji_dua_count' => fn($q) => $q->where('is_active', true),
                 'bimbinganDosen as bimbingan_total_count',
                 'bimbinganDosen as bimbingan_pending_count' => fn ($q) => $q->where('status', 'pending'),
                 'bimbinganDosen as bimbingan_approved_count' => fn ($q) => $q->where('status', 'approved'),
@@ -69,7 +69,7 @@ class DosenController extends Controller
 
     public function show(User $user): View
     {
-        abort_unless($user->isDosen(), 404);
+        abort_unless($user->isDosen() || $user->isKoordinator(), 404);
 
         $user->load('kbk');
         $summary = $this->buildSummary($user);

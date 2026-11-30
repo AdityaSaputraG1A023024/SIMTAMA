@@ -54,6 +54,8 @@
                             @php
                                 $jadwal = $jadwalMap->get($item->id);
                                 $status = $jadwal?->status ?? 'pending';
+                                $hasil = $latestResultMap->get($item->id);
+                                $canReschedule = $canRescheduleMap->get($item->id);
                             @endphp
                             <tr class="align-top hover:bg-gray-50">
                                 <td class="px-4 py-3 text-sm text-gray-700">{{ $loop->iteration }}</td>
@@ -69,6 +71,9 @@
                                     @else
                                         -
                                     @endif
+                                    @if($jadwal?->attempt_ke)
+                                        <p class="mt-1 text-xs text-gray-500">Percobaan ke-{{ $jadwal->attempt_ke }}</p>
+                                    @endif
                                 </td>
                                 <td class="px-4 py-3 text-sm text-gray-700">{{ $jadwal?->ruang ?? 'Belum ditetapkan' }}</td>
                                 <td class="px-4 py-3">
@@ -78,8 +83,11 @@
                                 </td>
                                 <td class="px-4 py-3 text-right text-sm">
                                     <a href="{{ route('admin.penjadwalan.sidang.edit', $item) }}" class="text-blue-600 hover:underline">
-                                        {{ $status === 'pending' ? 'Atur Jadwal' : 'Edit Jadwal' }}
+                                        {{ $canReschedule ? 'Jadwalkan Ulang' : ($status === 'pending' ? 'Atur Jadwal' : 'Edit Jadwal') }}
                                     </a>
+                                    @if($hasil && $hasil->status === 'gagal' && $hasil->percobaan_ke)
+                                        <p class="mt-1 text-xs text-rose-600">Hasil terakhir gagal pada percobaan ke-{{ $hasil->percobaan_ke }}</p>
+                                    @endif
                                 </td>
                             </tr>
                         @empty

@@ -56,6 +56,9 @@
                 <p class="mt-1 text-xs text-amber-700">
                     Diajukan {{ $latestApprovedPindahJalurRequest->created_at->translatedFormat('d F Y, H:i') }} WIB.
                 </p>
+                <p class="mt-2 text-xs text-amber-700">
+                    Mahasiswa dapat membuka halaman status usulan, membaca konfirmasi, lalu menekan tombol <strong>OK, lanjutkan</strong> untuk membuat draft baru.
+                </p>
             </div>
         @endif
 

@@ -6,7 +6,9 @@ use App\Http\Controllers\Controller;
 use App\Models\DokumenUsulanSkripsi;
 use App\Models\KBK;
 use App\Models\Periode;
+use App\Models\ResetUsulanRequest;
 use App\Models\UsulanSkripsi;
+use App\Support\ActiveThesis;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -117,6 +119,10 @@ class UsulanSkripsiController extends Controller
     {
         $mahasiswa = auth()->user()->mahasiswa;
         $usulanList = $mahasiswa->usulanSkripsi()
+            ->where(function ($query) {
+                $query->where('is_active', true)
+                    ->orWhere('status', 'rejected');
+            })
             ->with([
                 'kbk',
                 'documents',
@@ -136,10 +142,103 @@ class UsulanSkripsiController extends Controller
         ]);
     }
 
+    public function restart(Request $request): RedirectResponse
+    {
+        $mahasiswa = $request->user()->mahasiswa;
+        $submissionState = $this->resolveSubmissionState($mahasiswa);
+        $restartUsulan = $submissionState['restartableUsulan'];
+        $approvedResetRequest = $submissionState['approvedResetRequest'];
+        $approvedPindahJalurRequest = $submissionState['approvedPindahJalurRequest'];
+
+        abort_if(
+            !$restartUsulan || (!$approvedResetRequest && !$approvedPindahJalurRequest),
+            403,
+            'Tidak ada proses mulai ulang yang telah disetujui.'
+        );
+
+        DB::transaction(function () use ($mahasiswa, $restartUsulan, $approvedResetRequest) {
+            UsulanSkripsi::query()
+                ->where('mahasiswa_id', $mahasiswa->id)
+                ->update(['is_active' => false]);
+
+            UsulanSkripsi::create([
+                'mahasiswa_id' => $mahasiswa->id,
+                'judul' => $restartUsulan->restart_reason_code === 'pindah_jalur_disetujui'
+                    ? 'Draft Pindah Jalur'
+                    : 'Draft Usulan Baru',
+                'deskripsi' => $restartUsulan->restart_reason_code === 'pindah_jalur_disetujui'
+                    ? 'Draft usulan baru setelah pindah jalur.'
+                    : 'Draft usulan baru setelah mahasiswa memulai ulang dari awal.',
+                'kbk_id' => null,
+                'jalur' => $mahasiswa->jalur,
+                'status' => 'draft',
+                'is_active' => true,
+                'attempt_ke' => $restartUsulan->attempt_ke + 1,
+            ]);
+
+            $restartUsulan->update([
+                'restart_started_at' => now(),
+            ]);
+
+            if ($approvedResetRequest) {
+                $approvedResetRequest->update([
+                    'status' => 'acknowledged',
+                ]);
+            }
+        });
+
+        return redirect()
+            ->route('mahasiswa.usulan.create')
+            ->with('success', 'Reset sudah dikonfirmasi. Draft baru sudah siap untuk dilanjutkan.');
+    }
+
     private function resolveSubmissionState($mahasiswa): array
     {
         $periode = Periode::byJenis('pengajuan_usulan');
-        $activeUsulan = $mahasiswa->latestActiveUsulan();
+        $activeUsulan = ActiveThesis::activeUsulan($mahasiswa);
+        $restartableUsulan = $mahasiswa->usulanSkripsi()
+            ->where('status', 'cancelled')
+            ->whereNotNull('restart_reason_code')
+            ->whereNotNull('restart_ready_at')
+            ->whereNull('restart_started_at')
+            ->latest('restart_ready_at')
+            ->latest('id')
+            ->first();
+        $pendingResetRequest = $restartableUsulan
+            ? ResetUsulanRequest::query()
+                ->with('approvedBy')
+                ->where('mahasiswa_id', $mahasiswa->id)
+                ->where('usulan_lama_id', $restartableUsulan->id)
+                ->where('status', 'pending')
+                ->latest('id')
+                ->first()
+            : null;
+        $approvedResetRequest = $restartableUsulan
+            ? ResetUsulanRequest::query()
+                ->with('approvedBy')
+                ->where('mahasiswa_id', $mahasiswa->id)
+                ->where('usulan_lama_id', $restartableUsulan->id)
+                ->where('status', 'disetujui')
+                ->latest('id')
+                ->first()
+            : null;
+        $approvedPindahJalurRequest = $restartableUsulan
+            ? $mahasiswa->pindahJalurRequests()
+                ->with('approvedBy')
+                ->where('usulan_lama_id', $restartableUsulan->id)
+                ->where('status', 'disetujui')
+                ->latest('id')
+                ->first()
+            : null;
+        $hasApprovedRestartConfirmation = (bool) ($approvedResetRequest || $approvedPindahJalurRequest);
+        $canRequestReset = $restartableUsulan
+            && in_array($restartableUsulan->restart_reason_code, [
+                'sempro_gagal',
+                'sidang_gagal_dua_kali',
+                'evaluasi_publikasi_gagal_dua_kali',
+            ], true)
+            && !$pendingResetRequest
+            && !$approvedResetRequest;
 
         if (!$mahasiswa->hasSelectedJalur()) {
             return [
@@ -147,6 +246,12 @@ class UsulanSkripsiController extends Controller
                 'blockedReason' => 'Silakan pilih jalur skripsi terlebih dahulu sebelum mengajukan usulan.',
                 'activeUsulan' => $activeUsulan,
                 'draftUsulan' => null,
+                'restartableUsulan' => $restartableUsulan,
+                'pendingResetRequest' => $pendingResetRequest,
+                'approvedResetRequest' => $approvedResetRequest,
+                'approvedPindahJalurRequest' => $approvedPindahJalurRequest,
+                'canRequestReset' => $canRequestReset,
+                'hasApprovedRestartConfirmation' => $hasApprovedRestartConfirmation,
                 'periode' => $periode,
             ];
         }
@@ -157,6 +262,12 @@ class UsulanSkripsiController extends Controller
                 'blockedReason' => 'Periode pengajuan usulan saat ini belum aktif.',
                 'activeUsulan' => $activeUsulan,
                 'draftUsulan' => null,
+                'restartableUsulan' => $restartableUsulan,
+                'pendingResetRequest' => $pendingResetRequest,
+                'approvedResetRequest' => $approvedResetRequest,
+                'approvedPindahJalurRequest' => $approvedPindahJalurRequest,
+                'canRequestReset' => $canRequestReset,
+                'hasApprovedRestartConfirmation' => $hasApprovedRestartConfirmation,
                 'periode' => $periode,
             ];
         }
@@ -167,6 +278,12 @@ class UsulanSkripsiController extends Controller
                 'blockedReason' => null,
                 'activeUsulan' => $activeUsulan,
                 'draftUsulan' => $activeUsulan,
+                'restartableUsulan' => null,
+                'pendingResetRequest' => null,
+                'approvedResetRequest' => null,
+                'approvedPindahJalurRequest' => null,
+                'canRequestReset' => false,
+                'hasApprovedRestartConfirmation' => false,
                 'periode' => $periode,
             ];
         }
@@ -177,6 +294,32 @@ class UsulanSkripsiController extends Controller
                 'blockedReason' => 'Anda masih memiliki usulan aktif yang sedang diproses atau sudah disetujui.',
                 'activeUsulan' => $activeUsulan,
                 'draftUsulan' => null,
+                'restartableUsulan' => null,
+                'pendingResetRequest' => null,
+                'approvedResetRequest' => null,
+                'approvedPindahJalurRequest' => null,
+                'canRequestReset' => false,
+                'hasApprovedRestartConfirmation' => false,
+                'periode' => $periode,
+            ];
+        }
+
+        if ($restartableUsulan) {
+            return [
+                'canSubmit' => false,
+                'blockedReason' => $hasApprovedRestartConfirmation
+                    ? 'Reset sudah disetujui. Klik OK, lanjutkan dari halaman status usulan untuk membuat draft baru.'
+                    : ($pendingResetRequest
+                        ? 'Permintaan reset sedang menunggu keputusan koordinator.'
+                        : $restartableUsulan->restartReasonMessage()),
+                'activeUsulan' => null,
+                'draftUsulan' => null,
+                'restartableUsulan' => $restartableUsulan,
+                'pendingResetRequest' => $pendingResetRequest,
+                'approvedResetRequest' => $approvedResetRequest,
+                'approvedPindahJalurRequest' => $approvedPindahJalurRequest,
+                'canRequestReset' => $canRequestReset,
+                'hasApprovedRestartConfirmation' => $hasApprovedRestartConfirmation,
                 'periode' => $periode,
             ];
         }
@@ -186,6 +329,12 @@ class UsulanSkripsiController extends Controller
             'blockedReason' => null,
             'activeUsulan' => null,
             'draftUsulan' => null,
+            'restartableUsulan' => null,
+            'pendingResetRequest' => null,
+            'approvedResetRequest' => null,
+            'approvedPindahJalurRequest' => null,
+            'canRequestReset' => false,
+            'hasApprovedRestartConfirmation' => false,
             'periode' => $periode,
         ];
     }

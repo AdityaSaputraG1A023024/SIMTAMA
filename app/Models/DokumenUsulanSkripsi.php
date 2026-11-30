@@ -23,4 +23,12 @@ class DokumenUsulanSkripsi extends Model
     {
         return $this->belongsTo(UsulanSkripsi::class);
     }
+
+    public function resolveRouteBinding($value, $field = null)
+    {
+        return $this->newQuery()
+            ->where($field ?? $this->getRouteKeyName(), $value)
+            ->whereHas('usulanSkripsi', fn ($query) => $query->where('is_active', true))
+            ->firstOrFail();
+    }
 }

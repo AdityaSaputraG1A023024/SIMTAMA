@@ -15,7 +15,7 @@
         <div class="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
             <div>
                 <h2 class="text-2xl font-bold text-gray-900">Pendaftaran Seminar Hasil</h2>
-                <p class="mt-1 text-gray-600">Unggah 6 berkas wajib untuk pendaftaran seminar hasil.</p>
+                <p class="mt-1 text-gray-600">Unggah {{ $requirements->count() }} requirement berkas aktif untuk pendaftaran seminar hasil.</p>
             </div>
             @if($canSubmit)
                 <a href="{{ route('mahasiswa.pendaftaran.semhas.create') }}" class="inline-flex items-center rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700">
@@ -58,7 +58,7 @@
                     @elseif($finalStatus === 'pending')
                         Berkas sedang menunggu validasi admin.
                     @else
-                        Anda belum mengajukan berkas semhas.
+                        Berkas semhas aktif belum lengkap diajukan.
                     @endif
                 </p>
             </div>
@@ -98,10 +98,12 @@
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-gray-200 bg-white">
-                        @foreach($berkasItems as $label)
-                            @php($item = $berkas->get($label))
+                        @foreach($requirements as $requirement)
+                            @php($item = $berkasByRequirement->get($requirement->id))
                             <tr class="align-top hover:bg-gray-50">
-                                <td class="px-4 py-3 text-sm text-gray-900">{{ $label }}</td>
+                                <td class="px-4 py-3 text-sm text-gray-900">
+                                    <p class="font-medium">{{ $requirement->nama }}</p>
+                                </td>
                                 <td class="px-4 py-3">
                                     <span class="inline-flex items-center rounded-full px-2.5 py-1 text-xs font-semibold uppercase tracking-wide ring-1 ring-inset
                                         @if(($item?->status) === 'approved') bg-green-100 text-green-700 ring-green-200
@@ -125,5 +127,28 @@
                 </table>
             </div>
         </div>
+
+        @if($historyBerkas->isNotEmpty())
+            <div class="rounded-xl border border-amber-200 bg-white shadow-sm">
+                <div class="border-b border-amber-200 bg-amber-50 px-4 py-3">
+                    <h3 class="text-sm font-semibold text-amber-900">Histori Requirement Nonaktif</h3>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="min-w-full divide-y divide-amber-100">
+                        <tbody class="divide-y divide-amber-100 bg-white">
+                            @foreach($historyBerkas as $item)
+                                <tr>
+                                    <td class="px-4 py-3 text-sm text-slate-800">{{ $item->nama_berkas }}</td>
+                                    <td class="px-4 py-3 text-sm text-slate-600">{{ $item->status }}</td>
+                                    <td class="px-4 py-3 text-right text-sm">
+                                        <a href="{{ route('berkas-mahasiswa.preview', $item) }}" target="_blank" class="text-blue-600 hover:underline">Preview</a>
+                                    </td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        @endif
     </div>
 @endsection

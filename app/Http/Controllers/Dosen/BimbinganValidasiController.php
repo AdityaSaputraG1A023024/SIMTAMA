@@ -162,6 +162,7 @@ class BimbinganValidasiController extends Controller
     public function show(Request $request, Bimbingan $bimbingan): View
     {
         abort_unless($bimbingan->dosen_id === $request->user()->id, 403);
+        $bimbingan->usulanSkripsi?->assertActive();
 
         $bimbingan->load(['mahasiswa.user', 'usulanSkripsi']);
 
@@ -174,6 +175,7 @@ class BimbinganValidasiController extends Controller
     {
         abort_unless($bimbingan->dosen_id === $request->user()->id, 403);
         abort_if($bimbingan->status !== 'pending', 403);
+        $bimbingan->usulanSkripsi?->assertActive();
 
         $validated = $request->validate([
             'catatan_dosen' => ['required', 'string', 'max:2000'],
@@ -193,6 +195,7 @@ class BimbinganValidasiController extends Controller
     {
         abort_unless($bimbingan->dosen_id === $request->user()->id, 403);
         abort_if($bimbingan->status !== 'pending', 403);
+        $bimbingan->usulanSkripsi?->assertActive();
 
         $validated = $request->validate([
             'catatan_dosen' => ['required', 'string', 'max:2000'],

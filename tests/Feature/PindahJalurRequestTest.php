@@ -124,7 +124,7 @@ class PindahJalurRequestTest extends TestCase
             ->assertForbidden();
     }
 
-    public function test_koordinator_can_approve_request_and_create_new_active_draft(): void
+    public function test_koordinator_can_approve_request_and_mark_manual_restart_as_ready(): void
     {
         [$user, $mahasiswa, $usulan] = $this->createApprovedUsulanContext();
         $koordinator = User::factory()->create(['role' => 'koordinator']);
@@ -153,17 +153,14 @@ class PindahJalurRequestTest extends TestCase
         $this->assertSame('disetujui', $request->status);
         $this->assertSame($koordinator->id, $request->disetujui_oleh);
 
-        $newDraft = UsulanSkripsi::query()
-            ->where('mahasiswa_id', $mahasiswa->id)
-            ->where('status', 'draft')
-            ->where('is_active', true)
-            ->first();
-
-        $this->assertNotNull($newDraft);
-        $this->assertSame('publikasi', $newDraft->jalur);
-        $this->assertNull($newDraft->kbk_id);
-        $this->assertSame(1, UsulanSkripsi::query()->where('mahasiswa_id', $mahasiswa->id)->where('is_active', true)->count());
-        $this->assertDatabaseHas('usulan_skripsi', ['id' => $usulan->id, 'status' => 'cancelled']);
+        $this->assertSame(0, UsulanSkripsi::query()->where('mahasiswa_id', $mahasiswa->id)->where('is_active', true)->count());
+        $this->assertDatabaseHas('usulan_skripsi', [
+            'id' => $usulan->id,
+            'status' => 'cancelled',
+            'restart_reason_code' => 'pindah_jalur_disetujui',
+        ]);
+        $this->assertNotNull($usulan->restart_ready_at);
+        $this->assertNull($usulan->restart_started_at);
     }
 
     public function test_koordinator_can_reject_request_without_creating_new_draft(): void
@@ -219,6 +216,12 @@ class PindahJalurRequestTest extends TestCase
 
         $this->actingAs($koordinator)->post(route('koordinator.pindah-jalur-requests.approve', $request));
 
+        $oldUsulan->refresh();
+
+        $this->actingAs($user)
+            ->post(route('mahasiswa.usulan.restart'))
+            ->assertRedirect(route('mahasiswa.usulan.create'));
+
         $draft = UsulanSkripsi::query()
             ->where('mahasiswa_id', $mahasiswa->id)
             ->where('status', 'draft')
@@ -243,6 +246,7 @@ class PindahJalurRequestTest extends TestCase
         $response->assertRedirect(route('mahasiswa.usulan.index'));
 
         $draft->refresh();
+        $oldUsulan->refresh();
 
         $this->assertSame('submitted', $draft->status);
         $this->assertTrue($draft->is_active);
@@ -250,6 +254,40 @@ class PindahJalurRequestTest extends TestCase
         $this->assertSame($newKbk->id, $draft->kbk_id);
         $this->assertSame(2, UsulanSkripsi::query()->where('mahasiswa_id', $mahasiswa->id)->count());
         $this->assertDatabaseCount('dokumen_usulan_skripsi', 3);
+        $this->assertNotNull($oldUsulan->restart_started_at);
+    }
+
+    public function test_mahasiswa_can_start_manual_restart_from_status_page(): void
+    {
+        [$user, $mahasiswa, $oldUsulan] = $this->createApprovedUsulanContext();
+        $koordinator = User::factory()->create(['role' => 'koordinator']);
+
+        $request = PindahJalurRequest::create([
+            'mahasiswa_id' => $mahasiswa->id,
+            'usulan_lama_id' => $oldUsulan->id,
+            'jalur_lama' => 'reguler',
+            'jalur_baru' => 'publikasi',
+            'alasan' => 'Pindah jalur.',
+            'status' => 'pending',
+        ]);
+
+        $this->actingAs($koordinator)->post(route('koordinator.pindah-jalur-requests.approve', $request));
+
+        $response = $this->actingAs($user)->post(route('mahasiswa.usulan.restart'));
+
+        $response->assertRedirect(route('mahasiswa.usulan.create'));
+
+        $oldUsulan->refresh();
+
+        $draft = UsulanSkripsi::query()
+            ->where('mahasiswa_id', $mahasiswa->id)
+            ->where('status', 'draft')
+            ->where('is_active', true)
+            ->first();
+
+        $this->assertNotNull($draft);
+        $this->assertSame('publikasi', $draft->jalur);
+        $this->assertNotNull($oldUsulan->restart_started_at);
     }
 
     private function createApprovedUsulanContext(string $status = 'approved'): array

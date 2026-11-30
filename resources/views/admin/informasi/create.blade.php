@@ -41,16 +41,10 @@
 
                         <div>
                             <label for="kategori" class="field-label">Kategori</label>
-                            <select id="kategori" name="kategori" required
-                                class="field-input @error('kategori') border-red-400 focus:border-red-500 focus:ring-red-500/20 @enderror">
-                                <option value="">Pilih kategori</option>
-                                <option value="umum" @selected(old('kategori') === 'umum')>Umum</option>
-                                <option value="usulan" @selected(old('kategori') === 'usulan')>Usulan Skripsi</option>
-                                <option value="sempro" @selected(old('kategori') === 'sempro')>Seminar Proposal</option>
-                                <option value="semhas" @selected(old('kategori') === 'semhas')>Seminar Hasil</option>
-                                <option value="sidang" @selected(old('kategori') === 'sidang')>Sidang Skripsi</option>
-                                <option value="evaluasi" @selected(old('kategori') === 'evaluasi')>Evaluasi Publikasi</option>
-                            </select>
+                            <input type="text" id="kategori" name="kategori" value="{{ old('kategori') }}" required
+                                class="field-input @error('kategori') border-red-400 focus:border-red-500 focus:ring-red-500/20 @enderror"
+                                placeholder="Masukkan kategori informasi">
+                            <p class="mt-1 text-sm text-slate-500">Kategori bebas diisi sesuai kebutuhan.</p>
                             @error('kategori')
                                 <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
                             @enderror

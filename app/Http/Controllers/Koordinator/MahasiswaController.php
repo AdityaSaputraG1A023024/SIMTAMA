@@ -22,13 +22,13 @@ class MahasiswaController extends Controller
         $query = Mahasiswa::query()
             ->with(['user', 'dosenPA'])
             ->withCount([
-                'usulanSkripsi as usulan_total_count',
-                'usulanSkripsi as usulan_approved_count' => fn ($builder) => $builder->where('status', 'approved'),
-                'bimbingan as bimbingan_total_count',
-                'berkas as sempro_total_count' => fn ($builder) => $builder->where('jenis_berkas', 'sempro'),
-                'berkas as semhas_total_count' => fn ($builder) => $builder->where('jenis_berkas', 'semhas'),
-                'berkas as sidang_total_count' => fn ($builder) => $builder->where('jenis_berkas', 'sidang'),
-                'berkas as evaluasi_total_count' => fn ($builder) => $builder->where('jenis_berkas', 'evaluasi_publikasi'),
+                'usulanSkripsi as usulan_total_count' => fn ($builder) => $builder->where('is_active', true),
+                'usulanSkripsi as usulan_approved_count' => fn ($builder) => $builder->where('is_active', true)->where('status', 'approved'),
+                'bimbingan as bimbingan_total_count' => fn ($builder) => $builder->whereHas('usulanSkripsi', fn ($usulanQuery) => $usulanQuery->where('is_active', true)),
+                'berkas as sempro_total_count' => fn ($builder) => $builder->where('jenis_berkas', 'sempro')->whereHas('usulanSkripsi', fn ($usulanQuery) => $usulanQuery->where('is_active', true)),
+                'berkas as semhas_total_count' => fn ($builder) => $builder->where('jenis_berkas', 'semhas')->whereHas('usulanSkripsi', fn ($usulanQuery) => $usulanQuery->where('is_active', true)),
+                'berkas as sidang_total_count' => fn ($builder) => $builder->where('jenis_berkas', 'sidang')->whereHas('usulanSkripsi', fn ($usulanQuery) => $usulanQuery->where('is_active', true)),
+                'berkas as evaluasi_total_count' => fn ($builder) => $builder->where('jenis_berkas', 'evaluasi_publikasi')->whereHas('usulanSkripsi', fn ($usulanQuery) => $usulanQuery->where('is_active', true)),
             ]);
 
         $search = trim($request->string('search')->toString());
@@ -102,7 +102,11 @@ class MahasiswaController extends Controller
             'pindahJalurRequests' => fn ($builder) => $builder
                 ->with(['usulanLama.kbk', 'approvedBy'])
                 ->latest('id'),
+            'resetUsulanRequests' => fn ($builder) => $builder
+                ->with(['usulanLama.kbk', 'approvedBy'])
+                ->latest('id'),
             'usulanSkripsi' => fn ($builder) => $builder
+                ->where('is_active', true)
                 ->with([
                     'kbk',
                     'reviews.reviewer',
@@ -114,17 +118,19 @@ class MahasiswaController extends Controller
                 ->latest('submitted_at')
                 ->latest('id'),
             'bimbingan' => fn ($builder) => $builder
+                ->whereHas('usulanSkripsi', fn ($usulanQuery) => $usulanQuery->where('is_active', true))
                 ->with('dosen')
                 ->latest('tanggal_bimbingan')
                 ->latest('id'),
             'berkas' => fn ($builder) => $builder
+                ->whereHas('usulanSkripsi', fn ($usulanQuery) => $usulanQuery->where('is_active', true))
                 ->latest('uploaded_at')
                 ->latest('id'),
         ]);
 
         $berkasByJenis = $mahasiswa->berkas->groupBy('jenis_berkas');
         $jadwalByJenis = JadwalPendaftaran::query()
-            ->where('mahasiswa_id', $mahasiswa->id)
+            ->whereHas('usulanSkripsi', fn ($query) => $query->where('mahasiswa_id', $mahasiswa->id)->where('is_active', true))
             ->latest('tanggal')
             ->latest('jam_mulai')
             ->get()

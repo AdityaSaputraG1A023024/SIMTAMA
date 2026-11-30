@@ -101,10 +101,6 @@
                         <p class="text-sm text-slate-500">Jadwal final</p>
                         <p class="mt-1 text-2xl font-bold text-slate-900">{{ $dashboardCards[5]['value'] }}</p>
                     </div>
-                    <div class="rounded-2xl border border-slate-200 bg-slate-50 px-4 py-4">
-                        <p class="text-sm text-slate-500">Pengumuman publik</p>
-                        <p class="mt-1 text-2xl font-bold text-slate-900">{{ $dashboardCards[6]['value'] }}</p>
-                    </div>
                 </div>
             </article>
         </section>

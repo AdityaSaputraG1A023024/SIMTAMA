@@ -132,12 +132,12 @@ class UsulanReviewController extends Controller
             ->dosenDanKoordinator()
             ->with('kbk')
             ->withCount([
-                'assignedUsulanReviews as reviewer_aktif_count' => fn ($query) => $query->where('status_review', 'assigned'),
-                'assignedUsulanReviews as reviewer_selesai_count' => fn ($query) => $query->whereIn('status_review', ['approved', 'rejected']),
-                'pembimbingUtamaUsulan as pembimbing_utama_count',
-                'pembimbingPendampingUsulan as pembimbing_pendamping_count',
-                'pengujiSatuUsulan as penguji_satu_count',
-                'pengujiDuaUsulan as penguji_dua_count',
+                'assignedUsulanReviews as reviewer_aktif_count' => fn ($query) => $query->where('status_review', 'assigned')->whereHas('usulanSkripsi', fn($q) => $q->where('is_active', true)),
+                'assignedUsulanReviews as reviewer_selesai_count' => fn ($query) => $query->whereIn('status_review', ['approved', 'rejected'])->whereHas('usulanSkripsi', fn($q) => $q->where('is_active', true)),
+                'pembimbingUtamaUsulan as pembimbing_utama_count' => fn($query) => $query->where('is_active', true),
+                'pembimbingPendampingUsulan as pembimbing_pendamping_count' => fn($query) => $query->where('is_active', true),
+                'pengujiSatuUsulan as penguji_satu_count' => fn($query) => $query->where('is_active', true),
+                'pengujiDuaUsulan as penguji_dua_count' => fn($query) => $query->where('is_active', true),
                 'bimbinganDosen as bimbingan_total_count',
             ])
             ->orderBy('name')

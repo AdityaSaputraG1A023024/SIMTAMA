@@ -12,6 +12,7 @@ use App\Http\Controllers\Mahasiswa\EnrollmentProcessController;
 use App\Http\Controllers\Koordinator\DashboardController as KoordinatorDashboardController;
 use App\Http\Controllers\Mahasiswa\JalurController;
 use App\Http\Controllers\Mahasiswa\PindahJalurRequestController as MahasiswaPindahJalurRequestController;
+use App\Http\Controllers\Mahasiswa\ResetUsulanRequestController as MahasiswaResetUsulanRequestController;
 use App\Http\Controllers\Mahasiswa\UsulanSkripsiController;
 use App\Http\Controllers\Mahasiswa\PendaftaranSemproController as MahasiswaPendaftaranSemproController;
 use App\Http\Controllers\Mahasiswa\PendaftaranSemhasController as MahasiswaPendaftaranSemhasController;
@@ -19,12 +20,17 @@ use App\Http\Controllers\Mahasiswa\PendaftaranSidangController as MahasiswaPenda
 use App\Http\Controllers\Mahasiswa\PendaftaranEvaluasiPublikasiController as MahasiswaPendaftaranEvaluasiPublikasiController;
 use App\Http\Controllers\Mahasiswa\JadwalController as MahasiswaJadwalController;
 use App\Http\Controllers\Mahasiswa\InformasiController as MahasiswaInformasiController;
+use App\Http\Controllers\Mahasiswa\HasilTahapController as MahasiswaHasilTahapController;
 use App\Http\Controllers\Koordinator\UsulanReviewController as KoordinatorUsulanReviewController;
 use App\Http\Controllers\Koordinator\PindahJalurRequestController as KoordinatorPindahJalurRequestController;
+use App\Http\Controllers\Koordinator\ResetUsulanRequestController as KoordinatorResetUsulanRequestController;
 use App\Http\Controllers\Koordinator\DosenController as KoordinatorDosenController;
 use App\Http\Controllers\Koordinator\MahasiswaController as KoordinatorMahasiswaController;
 use App\Http\Controllers\Dosen\UsulanReviewController as DosenUsulanReviewController;
 use App\Http\Controllers\Dosen\JadwalController as DosenJadwalController;
+use App\Http\Controllers\Dosen\PenilaianTahapController as DosenPenilaianTahapController;
+use App\Http\Controllers\Dosen\HasilTahapController as DosenHasilTahapController;
+use App\Http\Controllers\Dosen\TahapBimbinganController as DosenTahapBimbinganController;
 use App\Http\Controllers\Admin\PeriodeController;
 use App\Http\Controllers\Admin\PendaftaranSemproController as AdminPendaftaranSemproController;
 use App\Http\Controllers\Admin\PendaftaranSemhasController as AdminPendaftaranSemhasController;
@@ -41,6 +47,9 @@ use App\Http\Controllers\Admin\DosenKoordinatorController as AdminDosenKoordinat
 use App\Http\Controllers\Admin\AdminUserController as AdminUserController;
 use App\Http\Controllers\Admin\PengumumanController as AdminPengumumanController;
 use App\Http\Controllers\Admin\InformasiController as AdminInformasiController;
+use App\Http\Controllers\Admin\ManajemenBerkasController as AdminManajemenBerkasController;
+use App\Http\Controllers\Admin\MonitoringTahapController as AdminMonitoringTahapController;
+use App\Http\Controllers\Koordinator\TahapController as KoordinatorTahapController;
 use App\Http\Controllers\LandingPageController;
 use App\Http\Controllers\PengumumanController;
 use App\Http\Controllers\PublicInformasiController;
@@ -105,6 +114,7 @@ Route::middleware(['auth', 'verified', 'role:mahasiswa'])->prefix('mahasiswa')->
         Route::post('/pilih-jalur', [JalurController::class, 'simpan'])->name('jalur.simpan');
     });
     Route::post('/pindah-jalur-requests', [MahasiswaPindahJalurRequestController::class, 'store'])->name('pindah-jalur-requests.store');
+    Route::post('/reset-usulan-requests', [MahasiswaResetUsulanRequestController::class, 'store'])->name('reset-usulan-requests.store');
     
     // Informasi & Syarat - SELALU bisa diakses
     Route::get('/informasi', [MahasiswaInformasiController::class, 'index'])->name('informasi.index');
@@ -115,6 +125,7 @@ Route::middleware(['auth', 'verified', 'role:mahasiswa'])->prefix('mahasiswa')->
     Route::middleware(['jalur'])->group(function () {
         Route::get('/usulan/ajukan', [UsulanSkripsiController::class, 'create'])->name('usulan.create');
         Route::post('/usulan', [UsulanSkripsiController::class, 'store'])->name('usulan.store');
+        Route::post('/usulan/restart', [UsulanSkripsiController::class, 'restart'])->name('usulan.restart');
         Route::get('/usulan/status', [UsulanSkripsiController::class, 'index'])->name('usulan.index');
 
         // Bimbingan Mahasiswa
@@ -146,6 +157,8 @@ Route::middleware(['auth', 'verified', 'role:mahasiswa'])->prefix('mahasiswa')->
         // Jadwal Mahasiswa
         Route::get('/jadwal', [MahasiswaJadwalController::class, 'index'])->name('jadwal.index');
         Route::get('/jadwal/{jadwal}', [MahasiswaJadwalController::class, 'show'])->name('jadwal.show');
+        Route::get('/hasil-tahap', [MahasiswaHasilTahapController::class, 'index'])->name('hasil-tahap.index');
+        Route::get('/hasil-tahap/{hasilTahap}', [MahasiswaHasilTahapController::class, 'show'])->name('hasil-tahap.show');
 
         // Topik Skripsi Mahasiswa
         Route::get('/topik-skripsi', [\App\Http\Controllers\Mahasiswa\TopikSkripsiController::class, 'index'])->name('topik-skripsi.index');
@@ -166,12 +179,19 @@ Route::middleware(['auth', 'verified', 'role:dosen,koordinator'])->prefix('dosen
     Route::get('/jadwal', [DosenJadwalController::class, 'index'])->name('jadwal.index');
     Route::get('/jadwal/{jadwal}', [DosenJadwalController::class, 'show'])->name('jadwal.show');
 
+    Route::get('/penilaian-tahap', [DosenPenilaianTahapController::class, 'index'])->name('penilaian-tahap.index');
+    Route::get('/penilaian-tahap/{tahap}/{usulan}/edit', [DosenPenilaianTahapController::class, 'edit'])->name('penilaian-tahap.edit');
+    Route::put('/penilaian-tahap/{tahap}/{usulan}', [DosenPenilaianTahapController::class, 'update'])->name('penilaian-tahap.update');
+    Route::get('/hasil-tahap/{tahap}/{usulan}', [DosenHasilTahapController::class, 'show'])->name('hasil-tahap.show');
+    Route::post('/hasil-tahap/{tahap}/{usulan}', [DosenHasilTahapController::class, 'store'])->name('hasil-tahap.store');
+
     // Validasi Bimbingan
     Route::get('/bimbingan', [\App\Http\Controllers\Dosen\BimbinganValidasiController::class, 'index'])->name('bimbingan.index');
     Route::get('/bimbingan/mahasiswa/{mahasiswa}', [\App\Http\Controllers\Dosen\BimbinganValidasiController::class, 'showMahasiswa'])->name('bimbingan.mahasiswa.show');
     Route::get('/bimbingan/{bimbingan}', [\App\Http\Controllers\Dosen\BimbinganValidasiController::class, 'show'])->name('bimbingan.show');
     Route::post('/bimbingan/{bimbingan}/approve', [\App\Http\Controllers\Dosen\BimbinganValidasiController::class, 'approve'])->name('bimbingan.approve');
     Route::post('/bimbingan/{bimbingan}/reject', [\App\Http\Controllers\Dosen\BimbinganValidasiController::class, 'reject'])->name('bimbingan.reject');
+    Route::get('/bimbingan/{usulan}/hasil-tahap', [DosenTahapBimbinganController::class, 'show'])->name('bimbingan.hasil-tahap.show');
 
     // Topik Skripsi Dosen (Full CRUD)
     Route::resource('topik-skripsi', \App\Http\Controllers\Dosen\TopikSkripsiController::class);
@@ -195,8 +215,11 @@ Route::middleware(['auth', 'verified', 'role:koordinator'])->prefix('koordinator
     Route::post('/usulan/{usulan}/reject', [KoordinatorUsulanReviewController::class, 'reject'])->name('usulan.reject');
     Route::post('/usulan/{usulan}/approve', [KoordinatorUsulanReviewController::class, 'finalizeApproval'])->name('usulan.approve');
     Route::put('/usulan/{usulan}/team', [KoordinatorUsulanReviewController::class, 'updateTeam'])->name('usulan.update-team');
+    Route::get('/tahap/{usulan}', [KoordinatorTahapController::class, 'show'])->name('tahap.show');
     Route::post('/pindah-jalur-requests/{pindahJalurRequest}/approve', [KoordinatorPindahJalurRequestController::class, 'approve'])->name('pindah-jalur-requests.approve');
     Route::post('/pindah-jalur-requests/{pindahJalurRequest}/reject', [KoordinatorPindahJalurRequestController::class, 'reject'])->name('pindah-jalur-requests.reject');
+    Route::post('/reset-usulan-requests/{resetUsulanRequest}/approve', [KoordinatorResetUsulanRequestController::class, 'approve'])->name('reset-usulan-requests.approve');
+    Route::post('/reset-usulan-requests/{resetUsulanRequest}/reject', [KoordinatorResetUsulanRequestController::class, 'reject'])->name('reset-usulan-requests.reject');
 });
 
 // Routes untuk Admin
@@ -228,6 +251,13 @@ Route::middleware(['auth', 'verified', 'role:admin'])->prefix('admin')->name('ad
     Route::put('/informasi/{informasi}', [AdminInformasiController::class, 'update'])->name('informasi.update');
     Route::delete('/informasi/{informasi}', [AdminInformasiController::class, 'destroy'])->name('informasi.destroy');
     Route::get('/informasi/{informasi}/download-file', [AdminInformasiController::class, 'downloadFile'])->name('informasi.download-file');
+
+    // Manajemen Berkas
+    Route::get('/manajemen-berkas', [AdminManajemenBerkasController::class, 'index'])->name('manajemen-berkas.index');
+    Route::post('/manajemen-berkas', [AdminManajemenBerkasController::class, 'store'])->name('manajemen-berkas.store');
+    Route::put('/manajemen-berkas/{persyaratanBerkas}', [AdminManajemenBerkasController::class, 'update'])->name('manajemen-berkas.update');
+    Route::post('/manajemen-berkas/{persyaratanBerkas}/toggle', [AdminManajemenBerkasController::class, 'toggle'])->name('manajemen-berkas.toggle');
+    Route::delete('/manajemen-berkas/{persyaratanBerkas}', [AdminManajemenBerkasController::class, 'destroy'])->name('manajemen-berkas.destroy');
 
     // KBK
     Route::get('/kbk', [AdminKBKController::class, 'index'])->name('kbk.index');
@@ -313,6 +343,9 @@ Route::middleware(['auth', 'verified', 'role:admin'])->prefix('admin')->name('ad
     Route::get('/penjadwalan/evaluasi-publikasi', [AdminPenjadwalanEvaluasiPublikasiController::class, 'index'])->name('penjadwalan.evaluasi-publikasi.index');
     Route::get('/penjadwalan/evaluasi-publikasi/{mahasiswa}/edit', [AdminPenjadwalanEvaluasiPublikasiController::class, 'edit'])->name('penjadwalan.evaluasi-publikasi.edit');
     Route::post('/penjadwalan/evaluasi-publikasi/{mahasiswa}', [AdminPenjadwalanEvaluasiPublikasiController::class, 'update'])->name('penjadwalan.evaluasi-publikasi.update');
+
+    Route::get('/monitoring-tahap', [AdminMonitoringTahapController::class, 'index'])->name('monitoring-tahap.index');
+    Route::get('/monitoring-tahap/{hasilTahap}', [AdminMonitoringTahapController::class, 'show'])->name('monitoring-tahap.show');
 });
 
 // Routes untuk Pengumuman (semua user yang authenticated)

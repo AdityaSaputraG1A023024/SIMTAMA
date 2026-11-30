@@ -6,7 +6,7 @@
     @include('admin.partials.navigation')
 @endsection
 
-@php($statusOptions = \App\Models\JadwalPendaftaran::statusOptions())
+@php($statusOptions = collect(\App\Models\JadwalPendaftaran::statusOptions())->except([\App\Models\JadwalPendaftaran::STATUS_SCHEDULED])->all())
 
 @section('content')
 <div class="w-full px-10 py-6 space-y-8">

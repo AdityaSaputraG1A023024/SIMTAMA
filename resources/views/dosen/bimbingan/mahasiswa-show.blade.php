@@ -12,12 +12,17 @@
 
 @section('content')
     <div class="space-y-6">
-        <div class="flex items-start justify-between">
+        <div class="flex items-start justify-between gap-3">
             <div>
                 <h2 class="text-2xl font-bold text-gray-900">{{ $mahasiswa->user->name }}</h2>
                 <p class="mt-1 text-sm text-gray-600">NPM {{ $mahasiswa->npm }}</p>
             </div>
-            <a href="{{ route('dosen.bimbingan.index') }}" class="text-sm font-semibold text-gray-600 hover:text-gray-800">Kembali</a>
+            <div class="flex flex-col items-end gap-2 sm:flex-row sm:items-center">
+                <a href="{{ route('dosen.bimbingan.hasil-tahap.show', $assignedUsulan) }}" class="rounded-lg border border-sky-200 px-4 py-2 text-sm font-semibold text-sky-700 hover:bg-sky-50">
+                    Lihat Hasil Tahap
+                </a>
+                <a href="{{ route('dosen.bimbingan.index') }}" class="text-sm font-semibold text-gray-600 hover:text-gray-800">Kembali</a>
+            </div>
         </div>
 
         <div class="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
@@ -75,7 +80,6 @@
                                 <td class="px-4 py-3 text-sm text-gray-700">{{ optional($item->tanggal_bimbingan)->translatedFormat('d M Y') }}</td>
                                 <td class="px-4 py-3 text-sm text-gray-900">
                                     <div class="font-semibold">{{ $item->topik }}</div>
-                                    <div class="mt-1 text-xs text-gray-600">{{ \Illuminate\Support\Str::limit($item->hasil_bimbingan, 90) }}</div>
                                 </td>
                                 <td class="px-4 py-3">
                                     <span class="inline-flex items-center rounded-full px-2.5 py-1 text-xs font-semibold uppercase tracking-wide ring-1 ring-inset

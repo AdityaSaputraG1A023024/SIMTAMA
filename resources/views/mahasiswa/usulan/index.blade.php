@@ -22,16 +22,63 @@
         <div class="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
             <div>
                 <h2 class="text-2xl font-bold text-gray-900">Status Usulan Skripsi</h2>
-                <p class="text-gray-600 mt-1">Pantau seluruh riwayat pengajuan usulan skripsi Anda.</p>
+                <p class="text-gray-600 mt-1">Pantau usulan skripsi aktif yang sedang berjalan.</p>
             </div>
 
-            <a href="{{ route('mahasiswa.usulan.create') }}"
-                class="inline-flex items-center rounded-lg bg-primary-600 px-5 py-2.5 font-semibold text-white shadow-sm transition hover:bg-primary-700">
-                Ajukan Usulan Baru
-            </a>
+            @if($hasApprovedRestartConfirmation)
+                <form action="{{ route('mahasiswa.usulan.restart') }}" method="POST">
+                    @csrf
+                    <button type="submit"
+                        class="inline-flex items-center rounded-lg bg-emerald-600 px-5 py-2.5 font-semibold text-white shadow-sm transition hover:bg-emerald-700">
+                        OK, lanjutkan
+                    </button>
+                </form>
+            @elseif(!$restartableUsulan)
+                <a href="{{ route('mahasiswa.usulan.create') }}"
+                    class="inline-flex items-center rounded-lg bg-primary-600 px-5 py-2.5 font-semibold text-white shadow-sm transition hover:bg-primary-700">
+                    Ajukan Usulan Baru
+                </a>
+            @endif
         </div>
 
-        @if(!$canSubmit && $activeUsulan)
+        @if($hasApprovedRestartConfirmation)
+            <div class="rounded-lg border border-emerald-200 bg-emerald-50 p-4">
+                <p class="text-sm font-semibold text-emerald-900">Reset sudah disetujui</p>
+                <p class="mt-1 text-sm text-emerald-800">
+                    @if($approvedResetRequest)
+                        Permintaan reset Anda sudah disetujui{{ $approvedResetRequest->approvedBy ? ' oleh ' . $approvedResetRequest->approvedBy->name : '' }}.
+                    @elseif($approvedPindahJalurRequest)
+                        Perpindahan jalur sudah disetujui{{ $approvedPindahJalurRequest->approvedBy ? ' oleh ' . $approvedPindahJalurRequest->approvedBy->name : '' }}.
+                    @endif
+                    UI belum diubah otomatis agar Anda tidak kaget. Klik <strong>OK, lanjutkan</strong> untuk membuat draft baru.
+                </p>
+            </div>
+        @elseif($pendingResetRequest)
+            <div class="rounded-lg border border-amber-200 bg-amber-50 p-4">
+                <p class="text-sm font-semibold text-amber-900">Permintaan reset sedang diproses</p>
+                <p class="mt-1 text-sm text-amber-800">Permintaan reset Anda sudah dikirim dan sedang menunggu keputusan koordinator.</p>
+                <p class="mt-2 text-xs text-amber-700">Alasan: {{ $pendingResetRequest->alasan }}</p>
+            </div>
+        @elseif($restartableUsulan)
+            <div class="rounded-lg border border-amber-200 bg-amber-50 p-4">
+                <p class="text-sm text-amber-800">{{ $restartableUsulan->restartReasonMessage() }}</p>
+                @if($canRequestReset)
+                    <form action="{{ route('mahasiswa.reset-usulan-requests.store') }}" method="POST" class="mt-4 space-y-3">
+                        @csrf
+                        <div>
+                            <label for="reset-alasan" class="block text-sm font-semibold text-amber-900">Alasan reset</label>
+                            <textarea id="reset-alasan" name="alasan" rows="3" class="mt-2 w-full rounded-lg border-amber-300 text-sm focus:border-amber-500 focus:ring-amber-500">{{ old('alasan') }}</textarea>
+                            @error('alasan')
+                                <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
+                            @enderror
+                        </div>
+                        <button type="submit" class="inline-flex items-center rounded-lg bg-amber-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-amber-700">
+                            Kirim Permintaan Reset
+                        </button>
+                    </form>
+                @endif
+            </div>
+        @elseif(!$canSubmit && $activeUsulan)
             <div class="rounded-lg border border-yellow-200 bg-yellow-50 p-4">
                 <p class="text-sm text-yellow-700">{{ $blockedReason }}</p>
             </div>
@@ -54,11 +101,8 @@
                         <div class="mt-2 flex flex-wrap gap-3 text-sm text-gray-500">
                             <span>KBK: {{ $usulan->kbk?->nama ?? '-' }}</span>
                             <span>Jalur: {{ ucfirst($usulan->jalur) }}</span>
-                            @if($usulan->is_active)
-                                <span>Aktif</span>
-                            @else
-                                <span>Riwayat</span>
-                            @endif
+                            <span>Percobaan ke-{{ $usulan->attempt_ke }}</span>
+                            <span>{{ $usulan->is_active ? 'Aktif' : 'Riwayat' }}</span>
                             <span>Submitted: {{ optional($usulan->submitted_at)->translatedFormat('d M Y H:i') ?? '-' }}</span>
                         </div>
                     </div>
@@ -96,6 +140,13 @@
                         <div class="rounded-lg border border-red-200 bg-red-50 p-4">
                             <h4 class="text-sm font-semibold text-red-800">Alasan Penolakan</h4>
                             <p class="mt-1 text-sm text-red-700">{{ $usulan->alasan_penolakan ?: 'Koordinator belum mengisi alasan penolakan.' }}</p>
+                        </div>
+                    @endif
+
+                    @if($usulan->requiresManualRestart())
+                        <div class="rounded-lg border border-amber-200 bg-amber-50 p-4">
+                            <h4 class="text-sm font-semibold text-amber-900">Mulai Ulang Diperlukan</h4>
+                            <p class="mt-1 text-sm text-amber-800">{{ $usulan->restartReasonMessage() }}</p>
                         </div>
                     @endif
 

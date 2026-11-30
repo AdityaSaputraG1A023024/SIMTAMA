@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\ActiveThesis;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
@@ -78,6 +79,11 @@ class Mahasiswa extends Model
         return $this->hasMany(PindahJalurRequest::class);
     }
 
+    public function resetUsulanRequests()
+    {
+        return $this->hasMany(ResetUsulanRequest::class);
+    }
+
     public function bimbingan()
     {
         return $this->hasMany(Bimbingan::class);
@@ -93,12 +99,16 @@ class Mahasiswa extends Model
         return $this->usulanSkripsi()->active();
     }
 
+    public function activeUsulanRelation()
+    {
+        return $this->hasOne(UsulanSkripsi::class)
+            ->where('is_active', true)
+            ->latestOfMany('id');
+    }
+
     public function latestActiveUsulan()
     {
-        return $this->activeUsulan()
-            ->latest('submitted_at')
-            ->latest('id')
-            ->first();
+        return ActiveThesis::activeUsulan($this);
     }
 
     public function usulanAktif()
@@ -108,25 +118,31 @@ class Mahasiswa extends Model
 
     public function latestApprovedUsulanWithTeam()
     {
-        return $this->usulanSkripsi()
-            ->where('status', 'approved')
-            ->whereNotNull('pembimbing_utama_id')
-            ->whereNotNull('pembimbing_pendamping_id')
-            ->whereNotNull('penguji_1_id')
-            ->whereNotNull('penguji_2_id')
-            ->latest('approved_at')
-            ->latest('id')
-            ->first();
+        return ActiveThesis::approvedActiveUsulanWithTeam($this);
     }
 
     public function latestApprovedUsulanWithTeamRelation()
     {
         return $this->hasOne(UsulanSkripsi::class)
+            ->where('is_active', true)
             ->where('status', 'approved')
             ->whereNotNull('pembimbing_utama_id')
             ->whereNotNull('pembimbing_pendamping_id')
             ->whereNotNull('penguji_1_id')
             ->whereNotNull('penguji_2_id')
             ->latestOfMany('approved_at');
+    }
+
+    public function activeApprovedUsulanWithTeamRelation()
+    {
+        return $this->latestApprovedUsulanWithTeamRelation();
+    }
+
+    public function activeUsulanOrFail(): UsulanSkripsi
+    {
+        $usulan = $this->latestActiveUsulan();
+        abort_unless($usulan, 404);
+
+        return $usulan;
     }
 }

@@ -106,11 +106,6 @@
                 </div>
             </div>
 
-            <div class="rounded-xl border border-blue-100 bg-blue-50 p-6 shadow-sm">
-                <h3 class="text-sm font-semibold text-blue-900">ℹ Informasi</h3>
-                <p class="mt-2 text-sm text-blue-800">Jalur penelitian (Reguler/Publikasi) akan ditentukan oleh mahasiswa sesuai dengan pilihan mereka, bukan oleh admin.</p>
-            </div>
-
             <div class="rounded-xl border border-gray-200 bg-white p-6 shadow-sm">
                 <h3 class="text-lg font-semibold text-gray-900">Data Pribadi (Opsional)</h3>
                 <div class="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2">

@@ -6,13 +6,16 @@
     @include('admin.partials.navigation')
 @endsection
 
-@php($statusOptions = \App\Models\JadwalPendaftaran::statusOptions())
+@php($statusOptions = collect(\App\Models\JadwalPendaftaran::statusOptions())->except([\App\Models\JadwalPendaftaran::STATUS_SCHEDULED])->all())
 
 @section('content')
     <div class="space-y-6">
         <div>
-            <h2 class="text-2xl font-bold text-gray-900">Atur Jadwal Sidang</h2>
+            <h2 class="text-2xl font-bold text-gray-900">{{ $isRetakeDraft ? 'Jadwalkan Ulang Sidang' : 'Atur Jadwal Sidang' }}</h2>
             <p class="mt-1 text-gray-600">{{ $mahasiswa->user?->name }} ({{ $mahasiswa->npm }})</p>
+            @if($jadwal->attempt_ke)
+                <p class="mt-1 text-sm font-medium text-blue-700">Percobaan ke-{{ $jadwal->attempt_ke }}</p>
+            @endif
         </div>
 
         <div class="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
@@ -51,6 +54,12 @@
             </div>
         @endif
 
+        @if($isRetakeDraft)
+            <div class="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+                Jadwal sidang sebelumnya sudah selesai dan hasil percobaan pertama dinyatakan gagal. Buat jadwal baru untuk percobaan berikutnya pada form ini.
+            </div>
+        @endif
+
         <form method="POST" action="{{ route('admin.penjadwalan.sidang.update', $mahasiswa) }}" class="space-y-6 rounded-xl border border-gray-200 bg-white p-6 shadow-sm">
             @csrf
             <div class="grid gap-4 md:grid-cols-2">
@@ -86,7 +95,7 @@
 
             <div class="flex items-center justify-between">
                 <a href="{{ route('admin.penjadwalan.sidang.index') }}" class="text-sm font-semibold text-gray-600 hover:text-gray-800">Kembali</a>
-                <button class="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700">Simpan Jadwal</button>
+                <button class="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700">{{ $isRetakeDraft ? 'Simpan Jadwal Ulang' : 'Simpan Jadwal' }}</button>
             </div>
         </form>
     </div>

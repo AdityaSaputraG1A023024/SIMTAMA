@@ -49,10 +49,10 @@ class InformasiController extends Controller
 
     public function store(Request $request)
     {
-        $request->validate([
+        $validated = $request->validate([
             'judul' => 'required|string|max:255',
             'isi' => 'required',
-            'kategori' => 'required|string',
+            'kategori' => 'required|string|max:255',
             'file' => 'nullable|file|mimes:pdf|max:10240'
         ]);
 
@@ -63,9 +63,9 @@ class InformasiController extends Controller
         }
 
         Informasi::create([
-            'judul' => $request->judul,
-            'isi' => $request->isi,
-            'kategori' => $request->kategori,
+            'judul' => $validated['judul'],
+            'isi' => $validated['isi'],
+            'kategori' => trim($validated['kategori']),
             'file' => $filePath,
             'created_by' => Auth::id()
         ]);
@@ -81,10 +81,10 @@ class InformasiController extends Controller
 
     public function update(Request $request, Informasi $informasi)
     {
-        $request->validate([
+        $validated = $request->validate([
             'judul' => 'required|string|max:255',
             'isi' => 'required',
-            'kategori' => 'required|string',
+            'kategori' => 'required|string|max:255',
             'file' => 'nullable|file|mimes:pdf|max:10240'
         ]);
 
@@ -95,9 +95,9 @@ class InformasiController extends Controller
         }
 
         $informasi->update([
-            'judul' => $request->judul,
-            'isi' => $request->isi,
-            'kategori' => $request->kategori,
+            'judul' => $validated['judul'],
+            'isi' => $validated['isi'],
+            'kategori' => trim($validated['kategori']),
             'file' => $filePath
         ]);
 

@@ -190,6 +190,10 @@
                                 <p class="text-sm font-medium text-slate-800">{{ ucfirst($usulanAktif->jalur) }}</p>
                             </div>
                             <div>
+                                <p class="field-label">Percobaan</p>
+                                <p class="text-sm font-medium text-slate-800">Percobaan ke-{{ $usulanAktif->attempt_ke }}</p>
+                            </div>
+                            <div>
                                 <p class="field-label">Pembimbing Utama</p>
                                 <p class="text-sm font-medium text-slate-800">{{ $usulanAktif->pembimbingUtama->name ?? 'Menunggu penetapan' }}</p>
                             </div>

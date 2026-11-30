@@ -8,12 +8,28 @@ use App\Models\Informasi;
 
 class InformasiController extends Controller
 {
-    public function index()
+    public function index(Request $request)
     {
         $mahasiswa = auth()->user()->mahasiswa;
-        $informasi = Informasi::latest()->get();
+        $search = trim((string) $request->string('search'));
 
-        return view('mahasiswa.informasi.index', compact('mahasiswa', 'informasi'));
+        $informasi = Informasi::with('creator')
+            ->when($search !== '', function ($query) use ($search) {
+                $query->where(function ($innerQuery) use ($search) {
+                    $innerQuery
+                        ->where('judul', 'like', '%' . $search . '%')
+                        ->orWhere('isi', 'like', '%' . $search . '%')
+                        ->orWhere('kategori', 'like', '%' . $search . '%')
+                        ->orWhereHas('creator', function ($creatorQuery) use ($search) {
+                            $creatorQuery->where('name', 'like', '%' . $search . '%');
+                        });
+                });
+            })
+            ->latest()
+            ->paginate(12)
+            ->withQueryString();
+
+        return view('mahasiswa.informasi.index', compact('mahasiswa', 'informasi', 'search'));
     }
 
     public function show(Informasi $informasi)

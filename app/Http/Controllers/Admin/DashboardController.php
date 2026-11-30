@@ -6,7 +6,6 @@ use App\Http\Controllers\Controller;
 use App\Models\BerkasMahasiswa;
 use App\Models\JadwalPendaftaran;
 use App\Models\Mahasiswa;
-use App\Models\Pengumuman;
 use App\Models\Periode;
 use App\Models\User;
 
@@ -24,8 +23,6 @@ class DashboardController extends Controller
         $jadwalDone = JadwalPendaftaran::query()->where('status', 'done')->count();
         $jadwalScheduled = JadwalPendaftaran::query()->where('status', 'scheduled')->count();
         $jadwalCancelled = JadwalPendaftaran::query()->where('status', 'cancelled')->count();
-        $pengumumanPublik = Pengumuman::query()->where('is_public', true)->count();
-        $pengumumanInternal = Pengumuman::query()->where('is_public', false)->count();
 
         $dashboardCards = [
             ['label' => 'Mahasiswa', 'value' => (string) $totalMahasiswa, 'helper' => 'Total data', 'tone' => 'info'],
@@ -36,8 +33,6 @@ class DashboardController extends Controller
             ['label' => 'Jadwal Dijadwalkan', 'value' => (string) $jadwalDone, 'helper' => 'Sudah diumumkan', 'tone' => 'approved'],
             ['label' => 'Jadwal Selesai', 'value' => (string) $jadwalScheduled, 'helper' => 'Acara terlaksana', 'tone' => 'info'],
             ['label' => 'Jadwal Dibatalkan', 'value' => (string) $jadwalCancelled, 'helper' => 'Perlu tindak lanjut', 'tone' => 'danger'],
-            ['label' => 'Pengumuman Publik', 'value' => (string) $pengumumanPublik, 'helper' => 'Untuk umum', 'tone' => 'public'],
-            ['label' => 'Pengumuman Internal', 'value' => (string) $pengumumanInternal, 'helper' => 'Internal', 'tone' => 'draft'],
         ];
 
         $quickActions = [

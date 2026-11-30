@@ -13,6 +13,15 @@ $jenisLabels = [
 'sidang' => 'Sidang',
 'evaluasi_publikasi' => 'Evaluasi Publikasi',
 ];
+
+$submittedCount = $penilaianList->whereNotNull('submitted_at')->count();
+$totalEvaluator = $penilaianList->count();
+$pendingCount = max($totalEvaluator - $submittedCount, 0);
+$statusAkhirClass = $hasil
+    ? ($hasil->status === 'lulus'
+        ? 'bg-emerald-100 text-emerald-700 ring-emerald-200'
+        : 'bg-rose-100 text-rose-700 ring-rose-200')
+    : 'bg-amber-100 text-amber-700 ring-amber-200';
 @endphp
 
 @section('content')
@@ -45,30 +54,6 @@ $jenisLabels = [
         : 'Belum ditetapkan';
     $ruangLabel = $jadwal->ruang ?: 'Belum ditetapkan';
 @endphp
-
-<div class="bg-gradient-to-r from-slate-900 via-slate-800 to-slate-900 rounded-2xl p-6 text-white shadow-sm">
-    <div class="flex flex-col gap-6 lg:flex-row lg:items-start lg:justify-between">
-        <div>
-            <p class="text-xs font-semibold uppercase tracking-[0.25em] text-slate-300">Ringkasan Penjadwalan</p>
-            <h3 class="mt-2 text-2xl font-bold">{{ $jadwal->usulanSkripsi?->judul ?? 'Judul belum tersedia' }}</h3>
-            <p class="mt-2 text-sm text-slate-200">Halaman ini merangkum detail jadwal terbaru dan perubahan yang perlu diperhatikan dosen.</p>
-        </div>
-        <div class="grid gap-3 sm:grid-cols-3 lg:min-w-[420px]">
-            <div class="rounded-xl bg-white/10 p-4">
-                <p class="text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-300">Hari / Tanggal</p>
-                <p class="mt-2 text-sm font-semibold">{{ $tanggalLabel }}</p>
-            </div>
-            <div class="rounded-xl bg-white/10 p-4">
-                <p class="text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-300">Jam</p>
-                <p class="mt-2 text-sm font-semibold">{{ $jamLabel }}</p>
-            </div>
-            <div class="rounded-xl bg-white/10 p-4">
-                <p class="text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-300">Ruang</p>
-                <p class="mt-2 text-sm font-semibold">{{ $ruangLabel }}</p>
-            </div>
-        </div>
-    </div>
-</div>
 
 <!-- DETAIL CARD -->
 <div class="bg-white border border-gray-200 rounded-2xl shadow-sm overflow-hidden">
@@ -168,6 +153,108 @@ $jenisLabels = [
                 </p>
             </div>
 
+        </div>
+</div>
+</div>
+
+<!-- PENILAIAN TAHAP -->
+<div class="bg-white border border-gray-200 rounded-2xl shadow-sm overflow-hidden">
+    <div class="px-6 py-4 border-b border-gray-100 bg-gray-50 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+        <div>
+            <h3 class="text-lg font-semibold text-gray-800">Penilaian Tahap Tugas Akhir</h3>
+            <p class="mt-1 text-sm text-gray-500">Ringkasan progres penilaian untuk tahap {{ strtolower($stageLabel) }}.</p>
+        </div>
+
+        @if($canAssess && $myPenilaian)
+            <div class="flex flex-wrap gap-2">
+                <a href="{{ route('dosen.penilaian-tahap.edit', ['tahap' => $jadwal->jenis, 'usulan' => $jadwal->usulanSkripsi, 'jadwal' => $jadwal->id]) }}"
+                   class="inline-flex items-center justify-center rounded-lg border border-sky-200 px-4 py-2 text-sm font-semibold text-sky-700 hover:bg-sky-50 transition">
+                    Isi Penilaian
+                </a>
+                @if($canOpenResult)
+                    <a href="{{ route('dosen.hasil-tahap.show', ['tahap' => $jadwal->jenis, 'usulan' => $jadwal->usulanSkripsi, 'jadwal' => $jadwal->id]) }}"
+                       class="inline-flex items-center justify-center rounded-lg bg-sky-600 px-4 py-2 text-sm font-semibold text-white hover:bg-sky-700 transition">
+                        {{ $jadwal->jenis === 'semhas' ? 'Lihat Hasil' : 'Finalisasi' }}
+                    </a>
+                @endif
+            </div>
+        @endif
+    </div>
+
+    <div class="p-6 space-y-6">
+        <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+            <div class="rounded-xl border border-gray-200 bg-gray-50 p-4">
+                <p class="text-xs font-medium text-gray-500 uppercase tracking-wide">Peran Anda</p>
+                <p class="mt-2 text-sm font-semibold text-gray-900">{{ $myPenilaian?->peranLabel() ?? '-' }}</p>
+            </div>
+
+            <div class="rounded-xl border border-gray-200 bg-gray-50 p-4">
+                <p class="text-xs font-medium text-gray-500 uppercase tracking-wide">Status Penilaian</p>
+                <div class="mt-2">
+                    <span class="{{ $jadwal->penilaianStatusBadgeClass() }}">
+                        {{ strtoupper($jadwal->penilaianStatusLabel()) }}
+                    </span>
+                </div>
+            </div>
+
+            <div class="rounded-xl border border-gray-200 bg-gray-50 p-4">
+                <p class="text-xs font-medium text-gray-500 uppercase tracking-wide">Progres Evaluator</p>
+                <p class="mt-2 text-sm font-semibold text-gray-900">{{ $submittedCount }} / {{ $totalEvaluator ?: 0 }} dosen</p>
+                <p class="mt-1 text-xs text-gray-500">{{ $pendingCount }} evaluator belum submit</p>
+            </div>
+
+            <div class="rounded-xl border border-gray-200 bg-gray-50 p-4">
+                <p class="text-xs font-medium text-gray-500 uppercase tracking-wide">Status Akhir</p>
+                <div class="mt-2">
+                    <span class="inline-flex items-center rounded-full px-2.5 py-1 text-xs font-semibold uppercase tracking-wide ring-1 ring-inset {{ $statusAkhirClass }}">
+                        {{ $hasil ? $hasil->status : 'Belum Final' }}
+                    </span>
+                </div>
+                @if(in_array($jadwal->jenis, ['sidang', 'evaluasi_publikasi'], true) && $currentAttempt)
+                    <p class="mt-1 text-xs text-gray-500">Percobaan ke-{{ $currentAttempt }}</p>
+                @endif
+            </div>
+        </div>
+
+        @if(!$canAssess)
+            <div class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-4 text-sm text-amber-800">
+                Penilaian tidak dapat diakses dari jadwal ini karena status jadwal saat ini adalah <strong>{{ strtolower($jadwal->statusLabel()) }}</strong>.
+            </div>
+        @elseif(!$myPenilaian)
+            <div class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-4 text-sm text-amber-800">
+                Data penilaian untuk akun dosen Anda belum tersedia pada jadwal ini.
+            </div>
+        @endif
+
+        <div class="overflow-hidden rounded-xl border border-gray-200">
+            <div class="px-4 py-3 border-b border-gray-100 bg-gray-50">
+                <h4 class="text-sm font-semibold text-gray-800">Daftar Evaluator</h4>
+            </div>
+
+            <div class="divide-y divide-gray-100">
+                @forelse($penilaianList as $item)
+                    <div class="px-4 py-4 flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
+                        <div>
+                            <p class="text-sm font-semibold text-gray-900">{{ $item->dosen?->name ?? '-' }}</p>
+                            <p class="mt-1 text-xs uppercase tracking-wide text-gray-500">{{ $item->peranLabel() }}</p>
+                            <p class="mt-2 text-sm text-gray-600">{{ $item->catatan ?: 'Belum ada catatan penilaian.' }}</p>
+                        </div>
+
+                        <div class="lg:text-right">
+                            <span class="inline-flex items-center rounded-full px-2.5 py-1 text-xs font-semibold uppercase tracking-wide ring-1 ring-inset {{ $item->is_locked ? 'bg-slate-100 text-slate-700 ring-slate-200' : ($item->submitted_at ? 'bg-emerald-100 text-emerald-700 ring-emerald-200' : 'bg-amber-100 text-amber-700 ring-amber-200') }}">
+                                {{ $item->is_locked ? 'terkunci' : ($item->submitted_at ? ($item->status ?? 'catatan') : 'belum isi') }}
+                            </span>
+                            @if($item->submitted_at)
+                                <p class="mt-1 text-xs text-gray-500">{{ $item->submitted_at->locale('id')->translatedFormat('d M Y H:i') }} WIB</p>
+                            @endif
+                        </div>
+                    </div>
+                @empty
+                    <div class="px-4 py-8 text-sm text-gray-500 italic">
+                        Belum ada data evaluator untuk jadwal ini.
+                    </div>
+                @endforelse
+            </div>
         </div>
     </div>
 </div>

@@ -16,7 +16,7 @@ class PindahJalurRequestController extends Controller
 
         return redirect()
             ->route('koordinator.mahasiswa.show', $pindahJalurRequest->mahasiswa_id)
-            ->with('success', 'Permintaan pindah jalur disetujui dan draft jalur baru telah dibuat.');
+            ->with('success', 'Permintaan pindah jalur disetujui. Mahasiswa perlu menekan tombol mulai ulang dari awal untuk membuat draft baru.');
     }
 
     public function reject(Request $request, PindahJalurRequest $pindahJalurRequest): RedirectResponse

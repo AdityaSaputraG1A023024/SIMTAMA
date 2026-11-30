@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Mahasiswa;
 use App\Http\Controllers\Controller;
 use App\Models\JadwalPemberitahuan;
 use App\Models\JadwalPendaftaran;
+use App\Support\ActiveThesis;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
@@ -13,9 +14,10 @@ class JadwalController extends Controller
     public function index(Request $request): View
     {
         $mahasiswa = $request->user()->mahasiswa;
+        $activeUsulan = ActiveThesis::activeUsulan($mahasiswa);
 
         $jadwalList = JadwalPendaftaran::query()
-            ->where('mahasiswa_id', $mahasiswa->id)
+            ->when($activeUsulan, fn ($query) => $query->where('usulan_skripsi_id', $activeUsulan->id), fn ($query) => $query->whereRaw('1 = 0'))
             ->whereIn('status', JadwalPendaftaran::userVisibleStatuses())
             ->with(['usulanSkripsi'])
             ->orderByDesc('updated_at')
@@ -42,6 +44,7 @@ class JadwalController extends Controller
 
         abort_if($jadwal->mahasiswa_id !== $mahasiswa->id, 403);
         abort_if(!in_array($jadwal->status, JadwalPendaftaran::userVisibleStatuses(), true), 403);
+        ActiveThesis::guardActive($jadwal->usulanSkripsi);
 
         JadwalPemberitahuan::where('user_id', $request->user()->id)
             ->where('jadwal_pendaftaran_id', $jadwal->id)

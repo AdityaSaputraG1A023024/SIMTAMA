@@ -100,6 +100,7 @@ class PenjadwalanController extends Controller
     {
         $query = JadwalPendaftaran::query()
             ->whereIn('status', $this->publishedStatuses())
+            ->where('status_penilaian', '!=', JadwalPendaftaran::PENILAIAN_SELESAI)
             ->with([
                 'mahasiswa.user',
                 'usulanSkripsi.pembimbingUtama',
@@ -202,8 +203,6 @@ class PenjadwalanController extends Controller
     {
         return [
             JadwalPendaftaran::STATUS_DONE,
-            JadwalPendaftaran::STATUS_RESCHEDULED,
-            JadwalPendaftaran::STATUS_SCHEDULED,
         ];
     }
 

@@ -15,7 +15,7 @@
         <div class="page-header">
             <div>
                 <h2 class="page-title">Bimbingan Saya</h2>
-                <p class="page-subtitle">Pantau riwayat bimbingan, status verifikasi dosen, dan lampiran dari satu halaman yang lebih rapi.</p>
+                <p class="page-subtitle">Pantau riwayat bimbingan dan status verifikasi dosen.</p>
             </div>
             <a href="{{ route('mahasiswa.bimbingan.create') }}" class="btn btn-primary">Tambah Bimbingan</a>
         </div>
@@ -73,30 +73,23 @@
                     <table class="data-table">
                         <thead>
                             <tr>
+                                <th>No.</th>
                                 <th>Tanggal</th>
-                                <th>Pembimbing</th>
-                                <th>Topik</th>
+                                <th>Nama Dosen</th>
+                                <th>Peran Dosen</th>
+                                <th>Judul Bimbingan</th>
                                 <th>Status</th>
-                                <th>Catatan Dosen</th>
                                 <th>Aksi</th>
                             </tr>
                         </thead>
                         <tbody>
-                            @foreach($bimbinganList as $item)
+                            @foreach($bimbinganList as $index => $item)
                                 <tr>
+                                    <td>{{ $index + 1 }}</td>
                                     <td>{{ optional($item->tanggal_bimbingan)->translatedFormat('d M Y') }}</td>
-                                    <td>
-                                        <div class="space-y-1">
-                                            <div class="font-medium text-slate-900">{{ $item->dosen?->name ?? '-' }}</div>
-                                            <div class="text-xs text-slate-500">{{ $item->jenis_pembimbing === 'PU' ? 'Pembimbing Utama' : 'Pembimbing Pendamping' }}</div>
-                                        </div>
-                                    </td>
-                                    <td>
-                                        <div class="space-y-1">
-                                            <div class="font-medium text-slate-900">{{ $item->topik }}</div>
-                                            <div class="text-sm leading-6 text-slate-600">{{ \Illuminate\Support\Str::limit($item->hasil_bimbingan, 100) }}</div>
-                                        </div>
-                                    </td>
+                                    <td>{{ $item->dosen?->name ?? '-' }}</td>
+                                    <td>{{ $item->jenis_pembimbing === 'PU' ? 'Pembimbing Utama' : 'Pembimbing Pendamping' }}</td>
+                                    <td>{{ $item->topik }}</td>
                                     <td>
                                         <span class="status-badge
                                             @if($item->status === 'approved') status-approved
@@ -105,11 +98,9 @@
                                             {{ ucfirst($item->status) }}
                                         </span>
                                     </td>
-                                    <td>{{ $item->catatan_dosen ?? '-' }}</td>
                                     <td>
                                         <div class="table-actions">
                                             <a href="{{ route('mahasiswa.bimbingan.show', $item) }}" class="action-link">Detail</a>
-                                            <a href="{{ route('bimbingan.preview', $item) }}" target="_blank" class="action-link action-link-muted">Lampiran</a>
                                             @if($item->status === 'pending')
                                                 <a href="{{ route('mahasiswa.bimbingan.edit', $item) }}" class="action-link action-link-muted">Edit</a>
                                                 <form action="{{ route('mahasiswa.bimbingan.destroy', $item) }}" method="POST" onsubmit="return confirm('Hapus bimbingan ini?');">

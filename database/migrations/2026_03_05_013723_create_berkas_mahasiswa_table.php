@@ -13,7 +13,7 @@ return new class extends Migration
             $table->foreignId('mahasiswa_id')->constrained('mahasiswa')->onDelete('cascade');
             $table->foreignId('usulan_skripsi_id')->constrained('usulan_skripsi')->onDelete('cascade');
             
-            $table->enum('jenis_berkas', ['sempro', 'semhas', 'sidang']);
+            $table->enum('jenis_berkas', ['sempro', 'semhas', 'sidang', 'evaluasi_publikasi']);
             $table->string('nama_berkas'); // nama file requirement (misal: "Surat Rekomendasi")
             $table->string('file_path');
             $table->string('file_name');

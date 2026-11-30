@@ -5,11 +5,17 @@ namespace App\Http\Controllers\Dosen;
 use App\Http\Controllers\Controller;
 use App\Models\JadwalPemberitahuan;
 use App\Models\JadwalPendaftaran;
+use App\Models\PenilaianTahap;
+use App\Services\PenilaianTahapService;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
 class JadwalController extends Controller
 {
+    public function __construct(private readonly PenilaianTahapService $penilaianTahapService)
+    {
+    }
+
     public function index(Request $request): View
     {
         $userId = $request->user()->id;
@@ -34,10 +40,13 @@ class JadwalController extends Controller
         $query = JadwalPendaftaran::query()
             ->whereIn('status', JadwalPendaftaran::userVisibleStatuses())
             ->whereHas('usulanSkripsi', function ($q) use ($userId) {
-                $q->where('pembimbing_utama_id', $userId)
-                    ->orWhere('pembimbing_pendamping_id', $userId)
-                    ->orWhere('penguji_1_id', $userId)
-                    ->orWhere('penguji_2_id', $userId);
+                $q->where('is_active', true)
+                    ->where(function ($assignedQuery) use ($userId) {
+                        $assignedQuery->where('pembimbing_utama_id', $userId)
+                            ->orWhere('pembimbing_pendamping_id', $userId)
+                            ->orWhere('penguji_1_id', $userId)
+                            ->orWhere('penguji_2_id', $userId);
+                    });
             })
             ->with(['mahasiswa.user', 'usulanSkripsi']);
 
@@ -106,6 +115,7 @@ class JadwalController extends Controller
                     ->orWhere('penguji_1_id', $userId)
                     ->orWhere('penguji_2_id', $userId);
             })
+            ->where('is_active', true)
             ->exists();
 
         abort_if(!$allowed, 403);
@@ -115,10 +125,34 @@ class JadwalController extends Controller
             ->whereNull('read_at')
             ->update(['read_at' => now()]);
 
-        $jadwal->load(['mahasiswa.user', 'usulanSkripsi', 'logs']);
+        $jadwal->load([
+            'mahasiswa.user',
+            'usulanSkripsi.hasilTahap',
+            'logs',
+            'penilaianTahap.dosen',
+        ]);
+
+        $penilaianList = $jadwal->penilaianTahap->sortBy(
+            fn (PenilaianTahap $item) => PenilaianTahap::roleOrder()[$item->peran] ?? 999
+        )->values();
+        $myPenilaian = $penilaianList->firstWhere('dosen_id', $userId);
+        $hasil = $this->penilaianTahapService->resultForJadwal($jadwal);
+        $isUtama = $myPenilaian?->peran === PenilaianTahap::ROLE_PENGUJI_1;
+        $canOpenResult = $jadwal->jenis === 'semhas'
+            ? $hasil !== null
+            : $isUtama;
 
         return view('dosen.jadwal.show', [
             'jadwal' => $jadwal,
+            'penilaianList' => $penilaianList,
+            'myPenilaian' => $myPenilaian,
+            'hasil' => $hasil,
+            'canAssess' => in_array($jadwal->status, JadwalPendaftaran::assessableStatuses(), true),
+            'canOpenResult' => $canOpenResult,
+            'currentAttempt' => $jadwal->jenis === 'sidang'
+                ? $this->penilaianTahapService->attemptNumberForJadwal($jadwal)
+                : $this->penilaianTahapService->currentAttempt($jadwal->usulanSkripsi, $jadwal->jenis),
+            'stageLabel' => $this->penilaianTahapService->stageLabel($jadwal->jenis),
         ]);
     }
 }

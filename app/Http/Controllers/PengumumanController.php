@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Pengumuman;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
@@ -13,18 +14,31 @@ class PengumumanController extends Controller
     /**
      * Display list of pengumuman untuk current user
      */
-    public function index(): View
+    public function index(Request $request): View
     {
         $user = auth()->user();
         $mahasiswa = $user->isMahasiswa() ? $user->mahasiswa : null;
+        $search = trim((string) $request->string('search'));
 
         // Get pengumuman yang ditujukan untuk user ini
         // Jika admin, lihat semua. Jika tidak, lihat yang recipient-nya cocok
-        $pengumumanList = Pengumuman::forUser($user)
+        $pengumumanList = Pengumuman::with('creator')
+            ->forUser($user)
+            ->when($search !== '', function ($query) use ($search) {
+                $query->where(function ($innerQuery) use ($search) {
+                    $innerQuery
+                        ->where('judul', 'like', '%' . $search . '%')
+                        ->orWhere('isi', 'like', '%' . $search . '%')
+                        ->orWhereHas('creator', function ($creatorQuery) use ($search) {
+                            $creatorQuery->where('name', 'like', '%' . $search . '%');
+                        });
+                });
+            })
             ->latest('created_at')
-            ->paginate(15);
+            ->paginate(15)
+            ->withQueryString();
 
-        return view('pengumuman.index', compact('pengumumanList', 'mahasiswa'));
+        return view('pengumuman.index', compact('pengumumanList', 'mahasiswa', 'search'));
     }
 
     /**

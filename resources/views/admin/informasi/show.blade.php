@@ -51,15 +51,15 @@
                 <div class="detail-section">
                     <h3 class="section-title">Lampiran</h3>
 
-                    @if ($informasi->file)
+                    @if ($informasi->hasFile())
                         <div class="rounded-2xl border border-slate-200 bg-slate-50 px-4 py-4">
                             <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                                 <div>
-                                    <p class="font-medium text-slate-900">{{ basename($informasi->file) }}</p>
-                                    <p class="text-sm text-slate-500">File PDF lampiran informasi</p>
+                                    <p class="font-medium text-slate-900">{{ $informasi->getFileName() }}</p>
+                                    <p class="text-sm text-slate-500">{{ number_format($informasi->getFileSize(), 2) }} KB</p>
                                 </div>
                                 <a href="{{ route('admin.informasi.download-file', $informasi) }}" class="btn btn-secondary">
-                                    Download Lampiran
+                                    Download
                                 </a>
                             </div>
                         </div>

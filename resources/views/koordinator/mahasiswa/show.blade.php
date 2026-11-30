@@ -212,11 +212,18 @@
                     <h3 class="text-lg font-semibold text-slate-900">Progress Akademik</h3>
                     <p class="mt-1 text-sm text-slate-500">Tahapan disesuaikan dengan jalur mahasiswa dan diringkas agar mudah dipahami.</p>
                 </div>
-                @if($mahasiswa->jalur)
-                    <span class="inline-flex items-center rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-700">
-                        Alur {{ $jalurLabel }}
-                    </span>
-                @endif
+                <div class="flex flex-col items-start gap-2 sm:items-end">
+                    @if($mahasiswa->jalur)
+                        <span class="inline-flex items-center rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-700">
+                            Alur {{ $jalurLabel }}
+                        </span>
+                    @endif
+                    @if($latestUsulan)
+                        <a href="{{ route('koordinator.tahap.show', $latestUsulan) }}" class="inline-flex items-center rounded-xl border border-sky-200 px-4 py-2 text-sm font-semibold text-sky-700 shadow-sm transition hover:bg-sky-50">
+                            Lihat Detail Penilaian Tahap
+                        </a>
+                    @endif
+                </div>
             </div>
 
             @if(!$mahasiswa->jalur)
@@ -312,6 +319,60 @@
                 @empty
                     <div class="rounded-2xl border border-dashed border-slate-300 bg-slate-50 px-4 py-8 text-center text-sm text-slate-500">
                         Belum ada request pindah jalur.
+                    </div>
+                @endforelse
+            </div>
+        </div>
+
+        <div class="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
+            <div class="flex items-center justify-between gap-3">
+                <div>
+                    <h3 class="text-lg font-semibold text-slate-900">Request Reset Usulan</h3>
+                    <p class="mt-1 text-sm text-slate-500">Approve reset tanpa memaksa UI mahasiswa langsung berubah. Mahasiswa akan mengonfirmasi sendiri sebelum draft baru dibuat.</p>
+                </div>
+            </div>
+
+            <div class="mt-5 space-y-4">
+                @forelse($mahasiswa->resetUsulanRequests as $requestItem)
+                    <div class="rounded-2xl border border-slate-200 bg-slate-50 p-4">
+                        <div class="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
+                            <div>
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <p class="text-sm font-semibold text-slate-900">{{ $requestItem->usulanLama?->judul ?? 'Usulan lama' }}</p>
+                                    <span class="inline-flex items-center rounded-full px-2.5 py-1 text-xs font-semibold {{ $requestItem->status === 'pending' ? 'bg-amber-100 text-amber-700' : ($requestItem->status === 'disetujui' ? 'bg-green-100 text-green-700' : ($requestItem->status === 'acknowledged' ? 'bg-sky-100 text-sky-700' : 'bg-red-100 text-red-700')) }}">
+                                        {{ $requestItem->statusLabel() }}
+                                    </span>
+                                </div>
+                                <p class="mt-2 text-sm text-slate-600">{{ $requestItem->alasan }}</p>
+                                <p class="mt-2 text-xs text-slate-500">
+                                    Dibuat {{ $requestItem->created_at->translatedFormat('d M Y H:i') }}
+                                    @if($requestItem->approvedBy)
+                                        | Diproses oleh {{ $requestItem->approvedBy->name }}
+                                    @endif
+                                </p>
+                            </div>
+
+                            @if($requestItem->status === 'pending')
+                                <div class="flex flex-wrap gap-2">
+                                    <form action="{{ route('koordinator.reset-usulan-requests.approve', $requestItem) }}" method="POST">
+                                        @csrf
+                                        <button type="submit" class="inline-flex items-center rounded-xl bg-emerald-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-emerald-700">
+                                            Setujui
+                                        </button>
+                                    </form>
+                                    <form action="{{ route('koordinator.reset-usulan-requests.reject', $requestItem) }}" method="POST">
+                                        @csrf
+                                        <button type="submit" class="inline-flex items-center rounded-xl bg-rose-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-rose-700">
+                                            Tolak
+                                        </button>
+                                    </form>
+                                </div>
+                            @endif
+                        </div>
+                    </div>
+                @empty
+                    <div class="rounded-2xl border border-dashed border-slate-300 bg-slate-50 px-4 py-8 text-center text-sm text-slate-500">
+                        Belum ada request reset usulan.
                     </div>
                 @endforelse
             </div>

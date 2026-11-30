@@ -72,7 +72,10 @@
                                 <td class="px-4 py-3 text-sm font-semibold text-amber-700">{{ $assignment->pending_bimbingan_count }}</td>
                                 <td class="px-4 py-3 text-sm font-semibold text-gray-700">{{ $assignment->total_bimbingan_count }}</td>
                                 <td class="px-4 py-3 text-right text-sm">
-                                    <a href="{{ route('dosen.bimbingan.mahasiswa.show', $assignment->mahasiswa) }}" class="text-green-700 hover:underline">Lihat</a>
+                                    <div class="flex justify-end gap-3">
+                                        <a href="{{ route('dosen.bimbingan.mahasiswa.show', $assignment->mahasiswa) }}" class="text-green-700 hover:underline">Lihat</a>
+                                        <a href="{{ route('dosen.bimbingan.hasil-tahap.show', $assignment) }}" class="text-sky-700 hover:underline">Hasil Tahap</a>
+                                    </div>
                                 </td>
                             </tr>
                         @empty

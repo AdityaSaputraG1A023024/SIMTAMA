@@ -6,12 +6,21 @@ use App\Http\Controllers\Controller;
 use App\Models\BerkasMahasiswa;
 use App\Models\JadwalPendaftaran;
 use App\Models\Mahasiswa;
+use App\Models\PersyaratanBerkas;
+use App\Models\UsulanSkripsi;
+use App\Services\BerkasRequirementService;
+use App\Support\ActiveThesis;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
 class PendaftaranSidangController extends Controller
 {
+    public function __construct(
+        private readonly BerkasRequirementService $berkasRequirementService,
+    ) {
+    }
+
     public function index(Request $request): View
     {
         $search = trim($request->string('search')->toString());
@@ -27,18 +36,23 @@ class PendaftaranSidangController extends Controller
             ->selectSub(
                 BerkasMahasiswa::query()
                     ->selectRaw('MAX(uploaded_at)')
-                    ->whereColumn('berkas_mahasiswa.mahasiswa_id', 'mahasiswa.id')
+                    ->join('usulan_skripsi', 'usulan_skripsi.id', '=', 'berkas_mahasiswa.usulan_skripsi_id')
+                    ->whereColumn('usulan_skripsi.mahasiswa_id', 'mahasiswa.id')
+                    ->where('usulan_skripsi.is_active', true)
                     ->where('jenis_berkas', 'sidang'),
                 'latest_sidang_uploaded_at'
             )
             ->join('users', 'users.id', '=', 'mahasiswa.user_id')
-            ->whereHas('berkas', fn ($q) => $q->where('jenis_berkas', 'sidang'))
+            ->whereHas('usulanSkripsi', fn ($query) => $query->where('is_active', true))
+            ->whereHas('berkas', fn ($q) => $q
+                ->where('jenis_berkas', 'sidang')
+                ->whereHas('usulanSkripsi', fn ($usulanQuery) => $usulanQuery->where('is_active', true)))
             ->with(['user'])
             ->withCount([
-                'berkas as sidang_total' => fn ($q) => $q->where('jenis_berkas', 'sidang'),
-                'berkas as sidang_pending' => fn ($q) => $q->where('jenis_berkas', 'sidang')->where('status', 'pending'),
-                'berkas as sidang_approved' => fn ($q) => $q->where('jenis_berkas', 'sidang')->where('status', 'approved'),
-                'berkas as sidang_rejected' => fn ($q) => $q->where('jenis_berkas', 'sidang')->where('status', 'rejected'),
+                'berkas as sidang_total' => fn ($q) => $q->where('jenis_berkas', 'sidang')->whereHas('usulanSkripsi', fn ($usulanQuery) => $usulanQuery->where('is_active', true)),
+                'berkas as sidang_pending' => fn ($q) => $q->where('jenis_berkas', 'sidang')->where('status', 'pending')->whereHas('usulanSkripsi', fn ($usulanQuery) => $usulanQuery->where('is_active', true)),
+                'berkas as sidang_approved' => fn ($q) => $q->where('jenis_berkas', 'sidang')->where('status', 'approved')->whereHas('usulanSkripsi', fn ($usulanQuery) => $usulanQuery->where('is_active', true)),
+                'berkas as sidang_rejected' => fn ($q) => $q->where('jenis_berkas', 'sidang')->where('status', 'rejected')->whereHas('usulanSkripsi', fn ($usulanQuery) => $usulanQuery->where('is_active', true)),
             ]);
 
         if ($search !== '') {
@@ -50,7 +64,8 @@ class PendaftaranSidangController extends Controller
 
         if ($dateFrom !== '' || $dateTo !== '') {
             $query->whereHas('berkas', function ($berkasQuery) use ($dateFrom, $dateTo) {
-                $berkasQuery->where('jenis_berkas', 'sidang');
+                $berkasQuery->where('jenis_berkas', 'sidang')
+                    ->whereHas('usulanSkripsi', fn ($usulanQuery) => $usulanQuery->where('is_active', true));
                 if ($dateFrom !== '') {
                     $berkasQuery->whereDate('uploaded_at', '>=', $dateFrom);
                 }
@@ -97,29 +112,25 @@ class PendaftaranSidangController extends Controller
 
     public function show(Request $request, Mahasiswa $mahasiswa): View
     {
-        $berkas = BerkasMahasiswa::where('mahasiswa_id', $mahasiswa->id)
-            ->where('jenis_berkas', 'sidang')
-            ->get()
-            ->keyBy('nama_berkas');
-
-        abort_if($berkas->isEmpty(), 404);
-
-        $berkasItems = $this->berkasItems();
-        $finalStatus = $this->resolveFinalStatus($berkas);
+        $usulan = $this->activeUsulanOrFail($mahasiswa);
+        $stageData = $this->berkasRequirementService->resolveStageData($usulan, PersyaratanBerkas::TAHAP_SIDANG);
+        abort_if($stageData['items']->filter()->isEmpty() && $stageData['history']->isEmpty(), 404);
 
         return view('admin.pendaftaran.sidang.show', [
             'mahasiswa' => $mahasiswa->load('user'),
-            'berkasItems' => $berkasItems,
-            'berkas' => $berkas,
-            'finalStatus' => $finalStatus,
+            'requirements' => $stageData['requirements'],
+            'berkasByRequirement' => $stageData['items'],
+            'historyBerkas' => $stageData['history'],
+            'finalStatus' => $stageData['status'],
+            'canValidateAll' => $stageData['items']->filter(fn ($item) => $item && $item->status !== 'approved')->isNotEmpty()
+                || $stageData['history']->contains(fn ($item) => $item->status !== 'approved'),
         ]);
     }
 
     public function validateAll(Request $request, Mahasiswa $mahasiswa): RedirectResponse
     {
-        $berkasQuery = BerkasMahasiswa::where('mahasiswa_id', $mahasiswa->id)
-            ->where('jenis_berkas', 'sidang');
-
+        $usulan = $this->activeUsulanOrFail($mahasiswa);
+        $berkasQuery = ActiveThesis::stageBerkasQuery($usulan, PersyaratanBerkas::TAHAP_SIDANG);
         abort_if(!$berkasQuery->exists(), 404);
 
         $updatedCount = $berkasQuery->where('status', 'pending')
@@ -129,7 +140,7 @@ class PendaftaranSidangController extends Controller
                 'validated_at' => now(),
             ]);
 
-        $this->ensureJadwalIfApproved($mahasiswa);
+        $this->ensureJadwalIfApproved($mahasiswa, $usulan);
 
         return back()->with(
             $updatedCount > 0 ? 'success' : 'info',
@@ -142,6 +153,7 @@ class PendaftaranSidangController extends Controller
     public function updateBerkas(Request $request, BerkasMahasiswa $berkas): RedirectResponse
     {
         abort_unless($berkas->jenis_berkas === 'sidang', 404);
+        ActiveThesis::guardActive($berkas->usulanSkripsi);
 
         $validated = $request->validate([
             'status' => ['required', 'in:approved,rejected'],
@@ -160,73 +172,27 @@ class PendaftaranSidangController extends Controller
             'validated_at' => now(),
         ]);
 
-        $this->ensureJadwalIfApproved($berkas->mahasiswa);
+        $this->ensureJadwalIfApproved($berkas->mahasiswa, $berkas->usulanSkripsi);
 
         return back()->with('success', 'Status berkas berhasil diperbarui.');
     }
 
-    private function berkasItems(): array
+    private function ensureJadwalIfApproved(Mahasiswa $mahasiswa, UsulanSkripsi $usulan): void
     {
-        return [
-            'Surat keterangan telah melengkapi syarat ujian skripsi dari Koordinator Prodi',
-            'Berita Acara Seminar Hasil (Asli)',
-            'Bukti Pembayaran UKT Terakhir (Asli)',
-            'Surat rekomendasi ujian skripsi dari PU & PP + Kartu Bimbingan (kertas kambing)',
-            'Surat bebas pinjam alat Lab Komputer Informatika',
-            'Transkrip nilai sementara',
-            'KRS Terakhir',
-            'Fotokopi KTM',
-            'Surat pernyataan keorisinalitas Judul Skripsi',
-            'Sertifikat TOEFL (Asli) minimal 427 dari UPT Bahasa Inggris',
-            'Surat pernyataan bebas matakuliah bermaterai',
-            'Hasil Turnitin dan GKM',
-            'Naskah skripsi',
-        ];
-    }
-
-    private function resolveFinalStatus($berkas): string
-    {
-        $hasRejected = $berkas->contains(fn ($item) => $item->status === 'rejected');
-        if ($hasRejected) {
-            return 'rejected';
-        }
-
-        $hasPending = $berkas->contains(fn ($item) => $item->status === 'pending');
-        if ($hasPending) {
-            return 'pending';
-        }
-
-        return 'approved';
-    }
-
-    private function ensureJadwalIfApproved(Mahasiswa $mahasiswa): void
-    {
-        $berkas = BerkasMahasiswa::where('mahasiswa_id', $mahasiswa->id)
-            ->where('jenis_berkas', 'sidang')
-            ->get();
-
-        if ($berkas->isEmpty()) {
+        ActiveThesis::guardActive($usulan);
+        if (!$this->berkasRequirementService->stageIsFullyApproved($usulan, PersyaratanBerkas::TAHAP_SIDANG)) {
             return;
         }
 
-        $hasRejected = $berkas->contains(fn ($item) => $item->status === 'rejected');
-        $hasPending = $berkas->contains(fn ($item) => $item->status === 'pending');
-        if ($hasRejected || $hasPending) {
+        if (!ActiveThesis::hasFinalizedStage($usulan, 'semhas')) {
             return;
         }
-
-        $latest = $berkas->sortByDesc('uploaded_at')->first() ?? $berkas->sortByDesc('id')->first();
-        if (!$latest) {
-            return;
-        }
-
-        $usulan = $mahasiswa->latestApprovedUsulanWithTeam();
 
         JadwalPendaftaran::firstOrCreate(
             [
                 'mahasiswa_id' => $mahasiswa->id,
-                'usulan_skripsi_id' => $latest->usulan_skripsi_id,
-                'jenis' => 'sidang',
+                'usulan_skripsi_id' => $usulan->id,
+                'jenis' => PersyaratanBerkas::TAHAP_SIDANG,
             ],
             [
                 'status' => 'pending',
@@ -242,5 +208,13 @@ class PendaftaranSidangController extends Controller
     private function resolveStatus(string $value): string
     {
         return in_array($value, ['all', 'pending', 'approved', 'rejected'], true) ? $value : 'all';
+    }
+
+    private function activeUsulanOrFail(Mahasiswa $mahasiswa): UsulanSkripsi
+    {
+        $usulan = $mahasiswa->latestActiveUsulan();
+        abort_unless($usulan, 404);
+
+        return $usulan;
     }
 }

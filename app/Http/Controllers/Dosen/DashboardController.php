@@ -16,6 +16,7 @@ class DashboardController extends Controller
 
         $reviewStats = ReviewUsulanSkripsi::query()
             ->where('reviewer_id', $user->id)
+            ->whereHas('usulanSkripsi', fn ($query) => $query->where('is_active', true))
             ->selectRaw("SUM(CASE WHEN status_review = 'assigned' THEN 1 ELSE 0 END) as active")
             ->selectRaw("SUM(CASE WHEN status_review IN ('approved', 'rejected') THEN 1 ELSE 0 END) as completed")
             ->selectRaw("SUM(CASE WHEN status_review = 'cancelled' THEN 1 ELSE 0 END) as cancelled")
@@ -23,6 +24,7 @@ class DashboardController extends Controller
 
         $bimbinganStats = Bimbingan::query()
             ->where('dosen_id', $user->id)
+            ->whereHas('usulanSkripsi', fn ($query) => $query->where('is_active', true))
             ->selectRaw("SUM(CASE WHEN status = 'pending' THEN 1 ELSE 0 END) as pending")
             ->selectRaw("SUM(CASE WHEN status = 'approved' THEN 1 ELSE 0 END) as approved")
             ->first();
@@ -33,23 +35,18 @@ class DashboardController extends Controller
 
         $upcomingJadwal = JadwalPendaftaran::query()
             ->with(['mahasiswa.user', 'usulanSkripsi'])
-            ->whereIn('status', [
-                JadwalPendaftaran::STATUS_DONE,
-                JadwalPendaftaran::STATUS_RESCHEDULED,
-            ])
+            ->where('status', JadwalPendaftaran::STATUS_DONE)
             ->whereDate('tanggal', '>=', now()->toDateString())
-            ->where(function ($query) use ($user) {
-                $query->whereHas('usulanSkripsi', function ($subQuery) use ($user) {
-                    $subQuery
-                        ->where('pembimbing_utama_id', $user->id)
-                        ->orWhere('pembimbing_pendamping_id', $user->id)
-                        ->orWhere('penguji_1_id', $user->id)
-                        ->orWhere('penguji_2_id', $user->id);
-                })
-                    ->orWhere('pembimbing_utama', $user->name)
-                    ->orWhere('pembimbing_pendamping', $user->name)
-                    ->orWhere('penguji_1', $user->name)
-                    ->orWhere('penguji_2', $user->name);
+            ->whereHas('usulanSkripsi', function ($subQuery) use ($user) {
+                $subQuery
+                    ->where('is_active', true)
+                    ->where(function ($assignedQuery) use ($user) {
+                        $assignedQuery
+                            ->where('pembimbing_utama_id', $user->id)
+                            ->orWhere('pembimbing_pendamping_id', $user->id)
+                            ->orWhere('penguji_1_id', $user->id)
+                            ->orWhere('penguji_2_id', $user->id);
+                    });
             })
             ->orderBy('tanggal')
             ->orderBy('jam_mulai')
@@ -60,6 +57,7 @@ class DashboardController extends Controller
             ->with(['usulanSkripsi.mahasiswa.user', 'usulanSkripsi.kbk'])
             ->where('reviewer_id', $user->id)
             ->where('status_review', 'assigned')
+            ->whereHas('usulanSkripsi', fn ($query) => $query->where('is_active', true))
             ->latest('assigned_at')
             ->limit(4)
             ->get();

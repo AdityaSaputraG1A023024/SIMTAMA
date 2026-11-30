@@ -15,7 +15,7 @@ class JadwalStatusFlowTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_admin_can_update_penjadwalan_status_to_rescheduled(): void
+    public function test_admin_can_update_penjadwalan_status_done_without_using_rescheduled(): void
     {
         $admin = User::factory()->create(['role' => 'admin']);
         $context = $this->createSchedulingContext();
@@ -39,19 +39,19 @@ class JadwalStatusFlowTest extends TestCase
             'jam_mulai' => '10:00',
             'jam_selesai' => '12:00',
             'ruang' => 'Ruang Ujian 2',
-            'status' => JadwalPendaftaran::STATUS_RESCHEDULED,
+            'status' => JadwalPendaftaran::STATUS_DONE,
         ]);
 
         $response->assertRedirect(route('admin.penjadwalan.sempro.index'));
 
         $jadwal->refresh();
 
-        $this->assertSame(JadwalPendaftaran::STATUS_RESCHEDULED, $jadwal->status);
+        $this->assertSame(JadwalPendaftaran::STATUS_DONE, $jadwal->status);
         $this->assertSame('2026-04-18', $jadwal->tanggal?->format('Y-m-d'));
         $this->assertDatabaseHas('jadwal_pendaftaran_log', [
             'jadwal_pendaftaran_id' => $jadwal->id,
             'old_status' => JadwalPendaftaran::STATUS_DONE,
-            'new_status' => JadwalPendaftaran::STATUS_RESCHEDULED,
+            'new_status' => JadwalPendaftaran::STATUS_DONE,
         ]);
     }
 
@@ -86,13 +86,12 @@ class JadwalStatusFlowTest extends TestCase
         $mahasiswaUser = $context['mahasiswa_user'];
         $dosen = $context['pembimbing_utama'];
 
-        $pending = $this->createJadwalForStatus($context, JadwalPendaftaran::STATUS_PENDING, 'Judul Pending', now()->subHours(1));
-        $done = $this->createJadwalForStatus($context, JadwalPendaftaran::STATUS_DONE, 'Judul Done', now()->subHours(4));
-        $rescheduled = $this->createJadwalForStatus($context, JadwalPendaftaran::STATUS_RESCHEDULED, 'Judul Rescheduled', now()->subHours(2));
-        $cancelled = $this->createJadwalForStatus($context, JadwalPendaftaran::STATUS_CANCELLED, 'Judul Cancelled', now()->subHours(3));
-        $scheduled = $this->createJadwalForStatus($context, JadwalPendaftaran::STATUS_SCHEDULED, 'Judul Scheduled', now());
+        $pending = $this->createJadwalForStatus($context, JadwalPendaftaran::STATUS_PENDING, 'Judul Pending', now()->subHours(1), 'sempro');
+        $done = $this->createJadwalForStatus($context, JadwalPendaftaran::STATUS_DONE, 'Judul Done', now()->subHours(4), 'semhas');
+        $cancelled = $this->createJadwalForStatus($context, JadwalPendaftaran::STATUS_CANCELLED, 'Judul Cancelled', now()->subHours(3), 'sidang');
+        $scheduled = $this->createJadwalForStatus($context, JadwalPendaftaran::STATUS_SCHEDULED, 'Judul Scheduled', now(), 'evaluasi_publikasi');
 
-        foreach ([$done, $rescheduled, $cancelled, $scheduled] as $jadwal) {
+        foreach ([$done, $cancelled, $scheduled] as $jadwal) {
             $this->assertDatabaseHas('jadwal_pendaftaran', ['id' => $jadwal->id]);
         }
         $this->assertDatabaseHas('jadwal_pendaftaran', ['id' => $pending->id, 'status' => JadwalPendaftaran::STATUS_PENDING]);
@@ -101,7 +100,7 @@ class JadwalStatusFlowTest extends TestCase
         $mahasiswaResponse->assertOk();
         $mahasiswaResponse->assertDontSee('Judul Pending');
         $this->assertSame(
-            [$scheduled->id, $rescheduled->id, $cancelled->id, $done->id],
+            [$scheduled->id, $cancelled->id, $done->id],
             $mahasiswaResponse->viewData('jadwalList')->pluck('id')->all()
         );
 
@@ -109,17 +108,60 @@ class JadwalStatusFlowTest extends TestCase
             ->get(route('mahasiswa.jadwal.show', $pending))
             ->assertForbidden();
 
+        $this->actingAs($mahasiswaUser)
+            ->get(route('mahasiswa.jadwal.show', $scheduled))
+            ->assertOk();
+
         $dosenResponse = $this->actingAs($dosen)->get(route('dosen.jadwal.index'));
         $dosenResponse->assertOk();
         $dosenResponse->assertDontSee('Judul Pending');
         $this->assertSame(
-            [$scheduled->id, $rescheduled->id, $cancelled->id, $done->id],
+            [$scheduled->id, $cancelled->id, $done->id],
             $dosenResponse->viewData('jadwalList')->pluck('id')->all()
         );
 
         $this->actingAs($dosen)
             ->get(route('dosen.jadwal.show', $pending))
             ->assertForbidden();
+
+        $this->actingAs($dosen)
+            ->get(route('dosen.jadwal.show', $scheduled))
+            ->assertOk();
+    }
+
+    public function test_admin_cannot_update_scheduled_jadwal_anymore(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $context = $this->createSchedulingContext();
+
+        $jadwal = JadwalPendaftaran::create([
+            'mahasiswa_id' => $context['mahasiswa']->id,
+            'usulan_skripsi_id' => $context['usulan']->id,
+            'jenis' => 'sempro',
+            'status' => JadwalPendaftaran::STATUS_SCHEDULED,
+            'tanggal' => '2026-04-20',
+            'jam_mulai' => now()->setTime(9, 0),
+            'jam_selesai' => now()->setTime(11, 0),
+            'ruang' => 'Ruang Ujian',
+            'pembimbing_utama' => $context['pembimbing_utama']->name,
+            'pembimbing_pendamping' => $context['pembimbing_pendamping']->name,
+            'penguji_1' => $context['penguji_1']->name,
+            'penguji_2' => $context['penguji_2']->name,
+            'scheduled_at' => now(),
+        ]);
+
+        $this->actingAs($admin)->post(route('admin.penjadwalan.sempro.update', $context['mahasiswa']), [
+            'tanggal' => '2026-04-22',
+            'jam_mulai' => '10:00',
+            'jam_selesai' => '12:00',
+            'ruang' => 'Ruang Ujian Baru',
+            'status' => JadwalPendaftaran::STATUS_DONE,
+        ])->assertForbidden();
+
+        $jadwal->refresh();
+
+        $this->assertSame(JadwalPendaftaran::STATUS_SCHEDULED, $jadwal->status);
+        $this->assertSame('2026-04-20', $jadwal->tanggal?->format('Y-m-d'));
     }
 
     public function test_dosen_detail_uses_formal_fallbacks_when_schedule_details_are_empty(): void
@@ -146,9 +188,9 @@ class JadwalStatusFlowTest extends TestCase
             ->get(route('dosen.jadwal.show', $jadwal));
 
         $response->assertOk();
-        $response->assertSee('Ringkasan Penjadwalan');
-        $response->assertSee('Hari / Tanggal');
-        $response->assertSee('Belum ditetapkan');
+        $response->assertSee('Informasi Jadwal');
+        $response->assertSee('Tanggal');
+        $response->assertSee('Jam');
         $response->assertSee('Catatan Operasional');
     }
 
@@ -212,18 +254,12 @@ class JadwalStatusFlowTest extends TestCase
         ];
     }
 
-    private function createJadwalForStatus(array $context, string $status, string $judul, $updatedAt): JadwalPendaftaran
+    private function createJadwalForStatus(array $context, string $status, string $judul, $updatedAt, string $jenis = 'sempro'): JadwalPendaftaran
     {
-        $usulan = $context['usulan']->replicate();
-        $usulan->judul = $judul;
-        $usulan->submitted_at = now()->subDays(6);
-        $usulan->approved_at = now()->subDays(5);
-        $usulan->save();
-
         $jadwal = JadwalPendaftaran::create([
             'mahasiswa_id' => $context['mahasiswa']->id,
-            'usulan_skripsi_id' => $usulan->id,
-            'jenis' => 'sempro',
+            'usulan_skripsi_id' => $context['usulan']->id,
+            'jenis' => $jenis,
             'status' => $status,
             'tanggal' => '2026-04-20',
             'jam_mulai' => now()->setTime(9, 0),
@@ -235,7 +271,6 @@ class JadwalStatusFlowTest extends TestCase
             'penguji_2' => $context['penguji_2']->name,
             'scheduled_at' => in_array($status, [
                 JadwalPendaftaran::STATUS_DONE,
-                JadwalPendaftaran::STATUS_RESCHEDULED,
                 JadwalPendaftaran::STATUS_SCHEDULED,
             ], true) ? now() : null,
         ]);

@@ -6,6 +6,7 @@ use App\Models\BerkasMahasiswa;
 use App\Models\Bimbingan;
 use App\Models\JadwalPemberitahuan;
 use App\Models\JadwalPendaftaran;
+use App\Models\PersyaratanBerkas;
 use App\Models\ReviewUsulanSkripsi;
 use App\Models\UsulanSkripsi;
 use App\Models\User;
@@ -43,6 +44,7 @@ class DemoAkademikSeeder extends Seeder
                 'kbk_id' => $dosen1->kbk_id,
                 'jalur' => 'reguler',
                 'status' => 'approved',
+                'is_active' => true,
                 'pembimbing_utama_id' => $dosen1->id,
                 'pembimbing_pendamping_id' => $dosen2->id,
                 'penguji_1_id' => $dosen3->id,
@@ -72,6 +74,7 @@ class DemoAkademikSeeder extends Seeder
                 'kbk_id' => $dosen3->kbk_id ?? $dosen1->kbk_id,
                 'jalur' => 'reguler',
                 'status' => 'under_review',
+                'is_active' => true,
                 'submitted_at' => now()->subDays(6),
             ]
         );
@@ -93,6 +96,7 @@ class DemoAkademikSeeder extends Seeder
                 'kbk_id' => $dosen4->kbk_id ?? $dosen1->kbk_id,
                 'jalur' => 'publikasi',
                 'status' => 'rejected',
+                'is_active' => false,
                 'submitted_at' => now()->subDays(12),
                 'rejected_at' => now()->subDays(10),
                 'alasan_penolakan' => 'Ruang lingkup penelitian masih terlalu luas.',
@@ -107,6 +111,7 @@ class DemoAkademikSeeder extends Seeder
                 'kbk_id' => $dosen1->kbk_id,
                 'jalur' => 'publikasi',
                 'status' => 'approved',
+                'is_active' => true,
                 'pembimbing_utama_id' => $dosen1->id,
                 'pembimbing_pendamping_id' => $dosen3->id,
                 'penguji_1_id' => $dosen2->id,
@@ -118,7 +123,7 @@ class DemoAkademikSeeder extends Seeder
         );
 
         $this->seedBimbingan($approvedUsulan, $budi->id, $dosen1->id, $dosen2->id);
-        $this->seedSemproAndSemhas($approvedUsulan, $budi->id, [$dosen1, $dosen2, $dosen3, $dosen4], $admin);
+        $this->seedSemproSemhasAndSidang($approvedUsulan, $budi->id, [$dosen1, $dosen2, $dosen3, $dosen4], $admin);
         $this->seedEvaluasiPublikasi($ani->id, $admin);
     }
 
@@ -151,36 +156,13 @@ class DemoAkademikSeeder extends Seeder
         );
     }
 
-    private function seedSemproAndSemhas(UsulanSkripsi $usulan, int $mahasiswaId, array $dosenTim, User $admin): void
+    private function seedSemproSemhasAndSidang(UsulanSkripsi $usulan, int $mahasiswaId, array $dosenTim, User $admin): void
     {
-        $semproNames = [
-            'Rekomendasi Koordinator/PU/PP (1 file)',
-            'Bukti Bayar UKT',
-            'KRS Terakhir',
-            'Lembar Menghadiri Sempro (15 ttd)',
-            'Naskah Proposal disetujui',
-        ];
+        $semproNames = PersyaratanBerkasSeeder::namesForStage('sempro');
 
         foreach ($semproNames as $index => $name) {
             $filePath = $this->storeDummyPdf("seeders/demo/sempro-{$mahasiswaId}-".($index + 1).".pdf", $name);
-
-            BerkasMahasiswa::updateOrCreate(
-                [
-                    'mahasiswa_id' => $mahasiswaId,
-                    'usulan_skripsi_id' => $usulan->id,
-                    'jenis_berkas' => 'sempro',
-                    'nama_berkas' => $name,
-                ],
-                [
-                    'file_path' => $filePath,
-                    'file_name' => basename($filePath),
-                    'file_size' => Storage::disk('public')->size($filePath),
-                    'status' => 'approved',
-                    'uploaded_at' => now()->subDays(24),
-                    'validated_at' => now()->subDays(22),
-                    'catatan_admin' => 'Lengkap',
-                ]
-            );
+            $this->upsertBerkasDemo($mahasiswaId, $usulan, 'sempro', $name, $filePath, 'approved', now()->subDays(24), now()->subDays(22), 'Lengkap');
         }
 
         $semproJadwal = JadwalPendaftaran::updateOrCreate(
@@ -233,33 +215,18 @@ class DemoAkademikSeeder extends Seeder
             );
         }
 
-        $semhasNames = [
-            'Surat Rekomendasi Semhas PU & PP',
-            'Berita Acara Sempro',
-            'Bukti pembayaran UKT terakhir',
-            'KRS terakhir',
-            'Lembar menghadiri Semhas (15 ttd)',
-            'Naskah Skripsi',
-        ];
+        $semhasNames = PersyaratanBerkasSeeder::namesForStage('semhas');
 
         foreach ($semhasNames as $index => $name) {
             $filePath = $this->storeDummyPdf("seeders/demo/semhas-{$mahasiswaId}-".($index + 1).".pdf", $name);
+            $this->upsertBerkasDemo($mahasiswaId, $usulan, 'semhas', $name, $filePath, 'approved', now()->subDays(12), now()->subDays(10), 'Siap semhas');
+        }
 
-            BerkasMahasiswa::updateOrCreate(
-                [
-                    'mahasiswa_id' => $mahasiswaId,
-                    'usulan_skripsi_id' => $usulan->id,
-                    'jenis_berkas' => 'semhas',
-                    'nama_berkas' => $name,
-                ],
-                [
-                    'file_path' => $filePath,
-                    'file_name' => basename($filePath),
-                    'file_size' => Storage::disk('public')->size($filePath),
-                    'status' => 'pending',
-                    'uploaded_at' => now()->subDays(3),
-                ]
-            );
+        $sidangNames = PersyaratanBerkasSeeder::namesForStage('sidang');
+
+        foreach ($sidangNames as $index => $name) {
+            $filePath = $this->storeDummyPdf("seeders/demo/sidang-{$mahasiswaId}-".($index + 1).".pdf", $name);
+            $this->upsertBerkasDemo($mahasiswaId, $usulan, 'sidang', $name, $filePath, 'pending', now()->subDays(2), null, null);
         }
     }
 
@@ -303,6 +270,63 @@ class DemoAkademikSeeder extends Seeder
                 'new_jam_selesai' => '12:00:00',
                 'new_ruang' => 'Ruang Sidang 2',
                 'created_at' => now(),
+            ]
+        );
+
+        $berkasNames = PersyaratanBerkasSeeder::namesForStage('evaluasi_publikasi');
+
+        foreach ($berkasNames as $index => $name) {
+            $filePath = $this->storeDummyPdf("seeders/demo/evaluasi-publikasi-{$mahasiswaId}-".($index + 1).".pdf", $name);
+            $status = $index < 10 ? 'approved' : 'pending';
+            $validatedAt = $status === 'approved' ? now()->subDays(6) : null;
+            $catatanAdmin = $status === 'approved' ? 'Valid untuk evaluasi publikasi' : null;
+
+            $this->upsertBerkasDemo(
+                $mahasiswaId,
+                $usulan,
+                'evaluasi_publikasi',
+                $name,
+                $filePath,
+                $status,
+                now()->subDays(7),
+                $validatedAt,
+                $catatanAdmin
+            );
+        }
+    }
+
+    private function upsertBerkasDemo(
+        int $mahasiswaId,
+        UsulanSkripsi $usulan,
+        string $jenisBerkas,
+        string $namaBerkas,
+        string $filePath,
+        string $status,
+        ?\DateTimeInterface $uploadedAt,
+        ?\DateTimeInterface $validatedAt,
+        ?string $catatanAdmin
+    ): void {
+        $requirement = PersyaratanBerkas::query()
+            ->where('tahap', $jenisBerkas)
+            ->where('nama', $namaBerkas)
+            ->first();
+
+        BerkasMahasiswa::updateOrCreate(
+            [
+                'mahasiswa_id' => $mahasiswaId,
+                'usulan_skripsi_id' => $usulan->id,
+                'jenis_berkas' => $jenisBerkas,
+                'nama_berkas' => $namaBerkas,
+            ],
+            [
+                'persyaratan_berkas_id' => $requirement?->id,
+                'file_path' => $filePath,
+                'file_name' => basename($filePath),
+                'file_size' => Storage::disk('public')->size($filePath),
+                'status' => $status,
+                'uploaded_at' => $uploadedAt,
+                'validated_at' => $validatedAt,
+                'catatan_admin' => $catatanAdmin,
             ]
         );
     }

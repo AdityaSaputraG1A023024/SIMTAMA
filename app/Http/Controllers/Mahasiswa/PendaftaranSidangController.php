@@ -4,7 +4,12 @@ namespace App\Http\Controllers\Mahasiswa;
 
 use App\Http\Controllers\Controller;
 use App\Models\BerkasMahasiswa;
+use App\Models\JadwalPendaftaran;
 use App\Models\Periode;
+use App\Models\PersyaratanBerkas;
+use App\Services\BerkasRequirementService;
+use App\Services\PenilaianTahapService;
+use App\Support\ActiveThesis;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -12,59 +17,65 @@ use Illuminate\View\View;
 
 class PendaftaranSidangController extends Controller
 {
-    private const BERKAS_ITEMS = [
-        'surat_keterangan_syarat' => 'Surat keterangan telah melengkapi syarat ujian skripsi dari Koordinator Prodi',
-        'berita_acara_semhas' => 'Berita Acara Seminar Hasil (Asli)',
-        'bukti_ukt' => 'Bukti Pembayaran UKT Terakhir (Asli)',
-        'surat_rekomendasi_ujian' => 'Surat rekomendasi ujian skripsi dari PU & PP + Kartu Bimbingan (kertas kambing)',
-        'surat_bebas_pinjam' => 'Surat bebas pinjam alat Lab Komputer Informatika',
-        'transkrip_sementara' => 'Transkrip nilai sementara',
-        'krs_terakhir' => 'KRS Terakhir',
-        'fotokopi_ktm' => 'Fotokopi KTM',
-        'surat_keorisinalitas' => 'Surat pernyataan keorisinalitas Judul Skripsi',
-        'sertifikat_toefl' => 'Sertifikat TOEFL (Asli) minimal 427 dari UPT Bahasa Inggris',
-        'surat_bebas_matkul' => 'Surat pernyataan bebas matakuliah bermaterai',
-        'hasil_turnitin_gkm' => 'Hasil Turnitin dan GKM',
-        'naskah_skripsi' => 'Naskah skripsi',
-    ];
+    public function __construct(
+        private readonly PenilaianTahapService $penilaianTahapService,
+        private readonly BerkasRequirementService $berkasRequirementService,
+    ) {
+    }
 
     public function status(Request $request): View
     {
         $mahasiswa = $request->user()->mahasiswa;
+        $usulan = $mahasiswa->latestActiveUsulan();
         $periode = Periode::byJenis('pendaftaran_sidang');
 
-        $berkas = $this->getSidangBerkas($mahasiswa->id);
-        $finalStatus = $this->resolveFinalStatus($berkas);
-        $canSubmit = $this->canSubmit($mahasiswa, $periode, $berkas);
-        $blockReason = $this->blockReason($mahasiswa, $periode, $berkas);
+        $stageData = $this->berkasRequirementService->resolveStageData($usulan, PersyaratanBerkas::TAHAP_SIDANG);
+        $canSubmit = $this->canSubmit($mahasiswa, $usulan, $periode, $stageData);
+        $blockReason = $this->blockReason($mahasiswa, $usulan, $periode, $stageData);
+        $latestSidangResult = $usulan ? $this->penilaianTahapService->finalResult($usulan, 'sidang') : null;
+        $latestSidangJadwal = $usulan
+            ? JadwalPendaftaran::query()
+                ->where('usulan_skripsi_id', $usulan->id)
+                ->where('jenis', 'sidang')
+                ->orderByDesc('attempt_ke')
+                ->orderByDesc('id')
+                ->first()
+            : null;
+        $waitingRetakeSchedule = $latestSidangResult
+            && $latestSidangResult->status === 'gagal'
+            && (int) ($latestSidangResult->percobaan_ke ?? 0) === 1
+            && (!$latestSidangJadwal || ($latestSidangJadwal->attempt_ke ?? 1) <= 1);
 
         return view('mahasiswa.pendaftaran.sidang.status', [
             'mahasiswa' => $mahasiswa,
             'periode' => $periode,
-            'berkasItems' => self::BERKAS_ITEMS,
-            'berkas' => $berkas,
-            'finalStatus' => $finalStatus,
+            'requirements' => $stageData['requirements'],
+            'berkasByRequirement' => $stageData['items'],
+            'historyBerkas' => $stageData['history'],
+            'finalStatus' => $stageData['status'],
             'canSubmit' => $canSubmit,
             'blockReason' => $blockReason,
+            'latestSidangResult' => $latestSidangResult,
+            'waitingRetakeSchedule' => $waitingRetakeSchedule,
         ]);
     }
 
     public function create(Request $request): View
     {
         $mahasiswa = $request->user()->mahasiswa;
+        $usulan = $mahasiswa->latestActiveUsulan();
         $periode = Periode::byJenis('pendaftaran_sidang');
-        $berkas = $this->getSidangBerkas($mahasiswa->id);
-        $rejectedLabels = $this->getRejectedLabels($berkas);
+        $stageData = $this->berkasRequirementService->resolveStageData($usulan, PersyaratanBerkas::TAHAP_SIDANG);
 
-        $canSubmit = $this->canSubmit($mahasiswa, $periode, $berkas);
-        $blockReason = $this->blockReason($mahasiswa, $periode, $berkas);
+        $canSubmit = $this->canSubmit($mahasiswa, $usulan, $periode, $stageData);
+        $blockReason = $this->blockReason($mahasiswa, $usulan, $periode, $stageData);
 
         return view('mahasiswa.pendaftaran.sidang.create', [
             'mahasiswa' => $mahasiswa,
             'periode' => $periode,
-            'berkasItems' => self::BERKAS_ITEMS,
-            'berkas' => $berkas,
-            'rejectedLabels' => $rejectedLabels,
+            'requirements' => $stageData['requirements'],
+            'berkasByRequirement' => $stageData['items'],
+            'historyBerkas' => $stageData['history'],
             'canSubmit' => $canSubmit,
             'blockReason' => $blockReason,
         ]);
@@ -73,59 +84,46 @@ class PendaftaranSidangController extends Controller
     public function store(Request $request): RedirectResponse
     {
         $mahasiswa = $request->user()->mahasiswa;
+        $usulan = $mahasiswa->latestActiveUsulan();
         $periode = Periode::byJenis('pendaftaran_sidang');
-        $berkas = $this->getSidangBerkas($mahasiswa->id);
+        $stageData = $this->berkasRequirementService->resolveStageData($usulan, PersyaratanBerkas::TAHAP_SIDANG);
 
-        if (!$this->canSubmit($mahasiswa, $periode, $berkas)) {
+        if (!$this->canSubmit($mahasiswa, $usulan, $periode, $stageData)) {
             return redirect()
                 ->route('mahasiswa.pendaftaran.sidang.status')
-                ->with('error', $this->blockReason($mahasiswa, $periode, $berkas));
+                ->with('error', $this->blockReason($mahasiswa, $usulan, $periode, $stageData));
         }
 
+        ActiveThesis::guardActive($usulan);
+
         $rules = [];
-        $rejectedLabels = $this->getRejectedLabels($berkas);
-        $hasExisting = $berkas->isNotEmpty();
-
-        foreach (self::BERKAS_ITEMS as $key => $label) {
-            if (!$hasExisting) {
-                $rules[$key] = ['required', 'file', 'mimes:pdf', 'max:10240'];
-                continue;
-            }
-
-            if (in_array($label, $rejectedLabels, true)) {
-                $rules[$key] = ['required', 'file', 'mimes:pdf', 'max:10240'];
-            } else {
-                $rules[$key] = ['prohibited'];
-            }
+        foreach ($stageData['requirements'] as $requirement) {
+            $currentItem = $stageData['items']->get($requirement->id);
+            $rules[$requirement->kode] = !$currentItem || $currentItem->status === 'rejected'
+                ? ['required', 'file', 'mimes:pdf', 'max:10240']
+                : ['prohibited'];
         }
 
         $validated = $request->validate($rules);
 
-        foreach (self::BERKAS_ITEMS as $input => $label) {
-            if ($hasExisting && !in_array($label, $rejectedLabels, true)) {
+        foreach ($stageData['requirements'] as $requirement) {
+            $currentItem = $stageData['items']->get($requirement->id);
+            if ($currentItem && $currentItem->status !== 'rejected') {
                 continue;
             }
 
-            $file = $validated[$input];
-            $path = $file->store("sidang/{$mahasiswa->id}", 'public');
-
-            $existing = BerkasMahasiswa::where('mahasiswa_id', $mahasiswa->id)
-                ->where('jenis_berkas', 'sidang')
-                ->where('nama_berkas', $label)
-                ->first();
+            $file = $validated[$requirement->kode];
+            $path = $file->store($this->berkasRequirementService->uploadDirectory(PersyaratanBerkas::TAHAP_SIDANG)."/{$mahasiswa->id}", 'public');
+            $existing = $this->berkasRequirementService->matchExistingUpload($usulan, $requirement);
 
             if ($existing && $existing->file_path) {
                 Storage::disk('public')->delete($existing->file_path);
             }
 
-            BerkasMahasiswa::updateOrCreate(
-                [
-                    'mahasiswa_id' => $mahasiswa->id,
-                    'jenis_berkas' => 'sidang',
-                    'nama_berkas' => $label,
-                ],
-                [
-                    'usulan_skripsi_id' => $mahasiswa->latestApprovedUsulanWithTeam()?->id,
+            if ($existing) {
+                $existing->update([
+                    'persyaratan_berkas_id' => $requirement->id,
+                    'nama_berkas' => $requirement->nama,
                     'file_path' => $path,
                     'file_name' => $file->getClientOriginalName(),
                     'file_size' => $file->getSize(),
@@ -133,8 +131,24 @@ class PendaftaranSidangController extends Controller
                     'catatan_admin' => null,
                     'uploaded_at' => now(),
                     'validated_at' => null,
-                ]
-            );
+                ]);
+                continue;
+            }
+
+            BerkasMahasiswa::create([
+                'mahasiswa_id' => $mahasiswa->id,
+                'usulan_skripsi_id' => $usulan->id,
+                'jenis_berkas' => PersyaratanBerkas::TAHAP_SIDANG,
+                'persyaratan_berkas_id' => $requirement->id,
+                'nama_berkas' => $requirement->nama,
+                'file_path' => $path,
+                'file_name' => $file->getClientOriginalName(),
+                'file_size' => $file->getSize(),
+                'status' => 'pending',
+                'catatan_admin' => null,
+                'uploaded_at' => now(),
+                'validated_at' => null,
+            ]);
         }
 
         return redirect()
@@ -142,106 +156,61 @@ class PendaftaranSidangController extends Controller
             ->with('success', 'Berkas pendaftaran sidang berhasil dikirim.');
     }
 
-    private function getSidangBerkas(int $mahasiswaId)
+    private function canSubmit($mahasiswa, $usulan, ?Periode $periode, array $stageData): bool
     {
-        return BerkasMahasiswa::where('mahasiswa_id', $mahasiswaId)
-            ->where('jenis_berkas', 'sidang')
-            ->get()
-            ->keyBy('nama_berkas');
-    }
-
-    private function resolveFinalStatus($berkas): string
-    {
-        if ($berkas->isEmpty()) {
-            return 'none';
-        }
-
-        $hasRejected = $berkas->contains(fn ($item) => $item->status === 'rejected');
-        if ($hasRejected) {
-            return 'rejected';
-        }
-
-        $hasPending = $berkas->contains(fn ($item) => $item->status === 'pending');
-        if ($hasPending) {
-            return 'pending';
-        }
-
-        return 'approved';
-    }
-
-    private function canSubmit($mahasiswa, ?Periode $periode, $berkas): bool
-    {
-        if (!$this->hasApprovedSemhas($mahasiswa->id)) {
+        if ($periode && !$periode->isAvailableForJalur($mahasiswa->jalur)) {
             return false;
         }
 
-        if (!$periode || !$periode->isAvailableForJalur($mahasiswa->jalur) || !$periode->isCurrentlyOpen()) {
+        if (!$usulan || !$usulan->isApproved() || !ActiveThesis::hasFinalizedStage($usulan, 'semhas')) {
             return false;
         }
 
-        if ($berkas->isEmpty()) {
+        if (!$periode || !$periode->isCurrentlyOpen()) {
+            return false;
+        }
+
+        if ($stageData['requirements']->isEmpty()) {
+            return false;
+        }
+
+        if ($stageData['has_pending']) {
+            return false;
+        }
+
+        if ($stageData['items']->filter()->isEmpty()) {
             return true;
         }
 
-        $hasPending = $berkas->contains(fn ($item) => $item->status === 'pending');
-        if ($hasPending) {
-            return false;
-        }
-
-        return $berkas->contains(fn ($item) => $item->status === 'rejected');
+        return $stageData['missing']->isNotEmpty() || $stageData['rejected']->isNotEmpty();
     }
 
-    private function blockReason($mahasiswa, ?Periode $periode, $berkas): string
+    private function blockReason($mahasiswa, $usulan, ?Periode $periode, array $stageData): string
     {
-        if (!$this->hasApprovedSemhas($mahasiswa->id)) {
-            return 'Pendaftaran sidang hanya tersedia jika semhas sudah disetujui.';
-        }
-
         if ($periode && !$periode->isAvailableForJalur($mahasiswa->jalur)) {
             return 'Pendaftaran sidang hanya tersedia untuk mahasiswa jalur reguler.';
+        }
+
+        if (!$usulan || !$usulan->isApproved() || !ActiveThesis::hasFinalizedStage($usulan, 'semhas')) {
+            return 'Pendaftaran sidang hanya tersedia jika semhas pada usulan aktif sudah dievaluasi.';
         }
 
         if (!$periode || !$periode->isCurrentlyOpen()) {
             return 'Periode pendaftaran sidang belum dibuka.';
         }
 
-        if (!$berkas->isEmpty()) {
-            $hasPending = $berkas->contains(fn ($item) => $item->status === 'pending');
-            if ($hasPending) {
-                return 'Masih ada berkas sidang yang sedang diproses. Ajukan ulang hanya setelah semua berkas divalidasi.';
-            }
+        if ($stageData['requirements']->isEmpty()) {
+            return 'Belum ada requirement berkas aktif untuk sidang.';
+        }
 
-            $hasRejected = $berkas->contains(fn ($item) => $item->status === 'rejected');
-            if (!$hasRejected) {
-                return 'Semua berkas sidang sudah disetujui.';
-            }
+        if ($stageData['has_pending']) {
+            return 'Masih ada berkas sidang yang sedang diproses. Ajukan ulang hanya setelah semua berkas divalidasi.';
+        }
+
+        if ($stageData['missing']->isEmpty() && $stageData['rejected']->isEmpty()) {
+            return 'Semua berkas sidang aktif sudah disetujui.';
         }
 
         return '';
-    }
-
-    private function getRejectedLabels($berkas): array
-    {
-        return $berkas
-            ->filter(fn ($item) => $item->status === 'rejected')
-            ->pluck('nama_berkas')
-            ->values()
-            ->all();
-    }
-
-    private function hasApprovedSemhas(int $mahasiswaId): bool
-    {
-        $semhas = BerkasMahasiswa::where('mahasiswa_id', $mahasiswaId)
-            ->where('jenis_berkas', 'semhas')
-            ->get();
-
-        if ($semhas->isEmpty()) {
-            return false;
-        }
-
-        $hasRejected = $semhas->contains(fn ($item) => $item->status === 'rejected');
-        $hasPending = $semhas->contains(fn ($item) => $item->status === 'pending');
-
-        return !$hasRejected && !$hasPending;
     }
 }

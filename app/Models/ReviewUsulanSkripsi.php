@@ -73,4 +73,12 @@ class ReviewUsulanSkripsi extends Model
     {
         return $this->status_review === 'cancelled';
     }
+
+    public function resolveRouteBinding($value, $field = null)
+    {
+        return $this->newQuery()
+            ->where($field ?? $this->getRouteKeyName(), $value)
+            ->whereHas('usulanSkripsi', fn ($query) => $query->where('is_active', true))
+            ->firstOrFail();
+    }
 }
