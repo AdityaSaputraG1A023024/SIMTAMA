@@ -141,8 +141,7 @@
                         @endif
 
                         <!-- Action Button -->
-                        <div class="flex items-center justify-between pt-6 border-t border-gray-200">
-                            <p class="text-sm text-gray-600">Setelah hasil memenuhi syarat, Anda dapat melanjutkan ke tahap pemilihan jalur</p>
+                        <div class="flex items-center justify-end pt-6 border-t border-gray-200">
                             <button type="submit" class="inline-flex items-center gap-2 px-6 py-3 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-xl transition shadow-md hover:shadow-lg">
                                 <span>Cek Kelayakan</span>
                                 <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -178,9 +177,6 @@
                             @endforeach
                         </div>
 
-                        <div class="pt-6 border-t border-gray-200">
-                            <p class="text-sm text-gray-600 mb-4">Langkah selanjutnya: Pilih jalur Tugas Akhir Anda</p>
-                        </div>
                     </div>
                 @endif
             </div>
@@ -448,7 +444,7 @@
     @endif
 
     <!-- Info Box -->
-    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+    <div class="grid grid-cols-1 gap-6">
         <div class="bg-blue-50 border border-blue-200 rounded-xl p-6">
             <div class="flex gap-3">
                 <svg class="w-6 h-6 text-blue-600 flex-shrink-0 mt-0.5" fill="currentColor" viewBox="0 0 20 20">
@@ -461,17 +457,6 @@
             </div>
         </div>
 
-        <div class="bg-purple-50 border border-purple-200 rounded-xl p-6">
-            <div class="flex gap-3">
-                <svg class="w-6 h-6 text-purple-600 flex-shrink-0 mt-0.5" fill="currentColor" viewBox="0 0 20 20">
-                    <path fill-rule="evenodd" d="M18 5v8a2 2 0 01-2 2h-5l-5 4v-4H4a2 2 0 01-2-2V5a2 2 0 012-2h12a2 2 0 012 2zM7 8H5v2h2V8zm2 0h2v2H9V8zm6 0h-2v2h2V8z" clip-rule="evenodd"></path>
-                </svg>
-                <div>
-                    <h4 class="font-semibold text-purple-900 mb-1">Setelah Memilih Jalur</h4>
-                    <p class="text-sm text-purple-800">Anda dapat melanjutkan ke tahap berikutnya: Pengajuan Topik Skripsi. Akses halaman "Usulan Skripsi" di menu samping.</p>
-                </div>
-            </div>
-        </div>
     </div>
 </div>
 @endsection
