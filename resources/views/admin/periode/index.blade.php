@@ -9,13 +9,6 @@
 @section('content')
 <div class="max-w-7xl mx-auto space-y-6">
 
-    <!-- Success Message -->
-    @if(session('success'))
-    <div class="bg-green-50 border border-green-200 text-green-700 px-4 py-3 rounded-lg text-sm">
-        {{ session('success') }}
-    </div>
-    @endif
-
     <!-- List Periode -->
     <div class="space-y-5">
     @foreach($periode as $p)
@@ -132,11 +125,5 @@
         </div>
     @endforeach
     </div>
-
-    <!-- Info -->
-    <div class="text-xs text-gray-500 border-t pt-4">
-        Status aktif berarti periode sudah dibuka dan berada dalam rentang tanggal yang berlaku.
-    </div>
-
 </div>
 @endsection

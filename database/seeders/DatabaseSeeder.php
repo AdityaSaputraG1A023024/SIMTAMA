@@ -11,6 +11,9 @@ class DatabaseSeeder extends Seeder
         $this->call([
             KBKSeeder::class,
             UserSeeder::class,
+            PeriodeSeeder::class,
+            PersyaratanBerkasSeeder::class,
+            TopikSkripsiSeeder::class,
         ]);
     }
 }
