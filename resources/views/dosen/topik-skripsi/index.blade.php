@@ -11,7 +11,6 @@
         <div class="page-header">
             <div>
                 <h1 class="page-title">Topik Skripsi</h1>
-                <p class="page-subtitle">Kelola topik yang ditawarkan kepada mahasiswa</p>
             </div>
             <a href="{{ route('dosen.topik-skripsi.create') }}" class="btn btn-primary">
                 Tambah Topik

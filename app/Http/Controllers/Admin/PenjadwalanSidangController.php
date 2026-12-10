@@ -25,24 +25,29 @@ class PenjadwalanSidangController extends Controller
 
     public function index(Request $request): View
     {
-        $search = trim($request->string('search')->toString());
-        $dateFrom = trim($request->string('date_from')->toString());
-        $dateTo = trim($request->string('date_to')->toString());
+        $filters = $request->validate([
+            'search' => ['nullable', 'string', 'max:100'],
+            'date_from' => ['nullable', 'date'],
+            'date_to' => ['nullable', 'date', 'after_or_equal:date_from'],
+        ]);
+        $search = trim((string) ($filters['search'] ?? ''));
+        $dateFrom = $filters['date_from'] ?? '';
+        $dateTo = $filters['date_to'] ?? '';
 
         $query = Mahasiswa::query()
             ->select('mahasiswa.*')
             ->selectSub(
                 BerkasMahasiswa::query()
-                    ->selectRaw('MAX(uploaded_at)')
+                    ->selectRaw('MAX(berkas_mahasiswa.uploaded_at)')
                     ->join('usulan_skripsi', 'usulan_skripsi.id', '=', 'berkas_mahasiswa.usulan_skripsi_id')
                     ->whereColumn('usulan_skripsi.mahasiswa_id', 'mahasiswa.id')
                     ->where('usulan_skripsi.is_active', true)
-                    ->where('jenis_berkas', 'sidang'),
+                    ->where('berkas_mahasiswa.jenis_berkas', 'sidang'),
                 'latest_sidang_uploaded_at'
             )
             ->join('users', 'users.id', '=', 'mahasiswa.user_id')
             ->whereHas('usulanSkripsi', fn ($query) => $query->where('is_active', true))
-            ->whereHas('berkas', fn ($q) => $q->where('jenis_berkas', 'sidang')->whereHas('usulanSkripsi', fn ($usulanQuery) => $usulanQuery->where('is_active', true)))
+            ->whereHas('berkas', fn ($q) => $q->where('berkas_mahasiswa.jenis_berkas', 'sidang')->whereHas('usulanSkripsi', fn ($usulanQuery) => $usulanQuery->where('usulan_skripsi.is_active', true)))
             ->with([
                 'user',
                 'latestApprovedUsulanWithTeamRelation.pembimbingUtama',
@@ -51,9 +56,9 @@ class PenjadwalanSidangController extends Controller
                 'latestApprovedUsulanWithTeamRelation.penguji2',
             ])
             ->withCount([
-                'berkas as sidang_total' => fn ($q) => $q->where('jenis_berkas', 'sidang')->whereHas('usulanSkripsi', fn ($usulanQuery) => $usulanQuery->where('is_active', true)),
-                'berkas as sidang_pending' => fn ($q) => $q->where('jenis_berkas', 'sidang')->where('status', 'pending')->whereHas('usulanSkripsi', fn ($usulanQuery) => $usulanQuery->where('is_active', true)),
-                'berkas as sidang_rejected' => fn ($q) => $q->where('jenis_berkas', 'sidang')->where('status', 'rejected')->whereHas('usulanSkripsi', fn ($usulanQuery) => $usulanQuery->where('is_active', true)),
+                'berkas as sidang_total' => fn ($q) => $q->where('berkas_mahasiswa.jenis_berkas', 'sidang')->whereHas('usulanSkripsi', fn ($usulanQuery) => $usulanQuery->where('usulan_skripsi.is_active', true)),
+                'berkas as sidang_pending' => fn ($q) => $q->where('berkas_mahasiswa.jenis_berkas', 'sidang')->where('berkas_mahasiswa.status', 'pending')->whereHas('usulanSkripsi', fn ($usulanQuery) => $usulanQuery->where('usulan_skripsi.is_active', true)),
+                'berkas as sidang_rejected' => fn ($q) => $q->where('berkas_mahasiswa.jenis_berkas', 'sidang')->where('berkas_mahasiswa.status', 'rejected')->whereHas('usulanSkripsi', fn ($usulanQuery) => $usulanQuery->where('usulan_skripsi.is_active', true)),
             ]);
 
         if ($search !== '') {
@@ -66,12 +71,12 @@ class PenjadwalanSidangController extends Controller
         if ($dateFrom !== '' || $dateTo !== '') {
             $query->whereHas('jadwalPendaftaran', function ($jadwalQuery) use ($dateFrom, $dateTo) {
                 $jadwalQuery->where('jenis', 'sidang')
-                    ->whereHas('usulanSkripsi', fn ($usulanQuery) => $usulanQuery->where('is_active', true));
+                    ->whereHas('usulanSkripsi', fn ($usulanQuery) => $usulanQuery->where('usulan_skripsi.is_active', true));
                 if ($dateFrom !== '') {
-                    $jadwalQuery->whereDate('tanggal', '>=', $dateFrom);
+                    $jadwalQuery->whereDate('jadwal_pendaftaran.tanggal', '>=', $dateFrom);
                 }
                 if ($dateTo !== '') {
-                    $jadwalQuery->whereDate('tanggal', '<=', $dateTo);
+                    $jadwalQuery->whereDate('jadwal_pendaftaran.tanggal', '<=', $dateTo);
                 }
             });
         }
@@ -205,6 +210,13 @@ class PenjadwalanSidangController extends Controller
             'scheduled_at' => $this->resolveScheduledAt($jadwal, $nextStatus),
         ]);
 
+        // Jadwal sidang yang sudah ada (misalnya draft lama) melewati
+        // createJadwalAttempt(), jadi pastikan assignment ikut tersinkron
+        // setiap kali jadwal disimpan sebagai siap dinilai.
+        if (in_array($nextStatus, JadwalPendaftaran::assessableStatuses(), true) && $usulan?->hasCompleteTeam()) {
+            $this->penilaianTahapService->createAssignmentsFromJadwal($jadwal->fresh());
+        }
+
         $this->logAndNotify($jadwal, $mahasiswa, $oldStatus, $oldTanggal, $oldJamMulai, $oldJamSelesai, $oldRuang);
 
         return redirect()
@@ -328,7 +340,7 @@ class PenjadwalanSidangController extends Controller
     private function activeUsulanOrFail(Mahasiswa $mahasiswa): UsulanSkripsi
     {
         $usulan = $mahasiswa->latestActiveUsulan();
-        abort_unless($usulan, 404);
+        abort_unless($usulan !== null, 404);
 
         return $usulan;
     }

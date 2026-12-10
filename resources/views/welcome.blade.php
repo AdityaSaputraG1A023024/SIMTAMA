@@ -22,6 +22,8 @@
 
                 <div class="hidden md:flex items-center space-x-8">
                     <a href="#home" class="text-white hover:text-accent-500 font-medium transition">Home</a>
+                    <a href="#beban-pembimbing" class="text-white hover:text-accent-500 font-medium transition">Beban Pembimbing</a>
+                    <a href="#jadwal-bulan-ini" class="text-white hover:text-accent-500 font-medium transition">Jadwal</a>
                     <a href="#info-dan-syarat" class="text-white hover:text-accent-500 font-medium transition">Info dan Syarat</a>
                     <a href="#pengumuman" class="text-white hover:text-accent-500 font-medium transition">Pengumuman</a>
                     <a href="{{ route('login') }}" class="text-white hover:text-accent-500 font-medium transition">Login</a>
@@ -40,6 +42,8 @@
         <div id="mobile-menu" class="hidden md:hidden bg-primary-800">
             <div class="px-4 pt-4 pb-6 space-y-3">
                 <a href="#home" class="block text-white">Home</a>
+                <a href="#beban-pembimbing" class="block text-white">Beban Pembimbing</a>
+                <a href="#jadwal-bulan-ini" class="block text-white">Jadwal</a>
                 <a href="#info-dan-syarat" class="block text-white">Info dan Syarat</a>
                 <a href="#pengumuman" class="block text-white">Pengumuman</a>
                 <a href="{{ route('login') }}" class="block text-white">Login</a>
@@ -73,6 +77,130 @@
                     <img src="{{ asset('images/graduation.png') }}" alt="Graduation Illustration" class="w-3/4 mx-auto md:w-full h-auto object-contain">
                 </div>
             </div>
+        </div>
+    </section>
+
+    <section id="beban-pembimbing" class="scroll-mt-20 bg-white py-16 sm:py-20">
+        <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+            <div class="mb-8 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+                <div>
+                    <p class="text-sm font-semibold uppercase tracking-[0.18em] text-primary-700">Distribusi bimbingan</p>
+                    <h2 class="mt-2 text-3xl font-bold text-slate-900 sm:text-4xl">Beban Dosen Pembimbing</h2>
+                    <p class="mt-2 max-w-2xl text-slate-600">Jumlah mahasiswa pada usulan tugas akhir yang masih aktif, dihitung dari peran pembimbing utama dan pendamping.</p>
+                </div>
+                <span class="inline-flex w-fit items-center rounded-full border border-slate-200 bg-slate-50 px-4 py-2 text-sm font-semibold text-slate-700">{{ $bebanPembimbing->count() }} dosen</span>
+            </div>
+
+            <div class="overflow-hidden rounded-2xl border border-slate-200 shadow-sm">
+                <div class="overflow-x-auto">
+                    <table class="min-w-full divide-y divide-slate-200 bg-white text-sm">
+                        <thead class="bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-600">
+                            <tr>
+                                <th class="px-5 py-4">No</th>
+                                <th class="px-5 py-4">Nama Dosen</th>
+                                <th class="px-5 py-4 text-center">Pembimbing Utama</th>
+                                <th class="px-5 py-4 text-center">Pembimbing Pendamping</th>
+                                <th class="px-5 py-4 text-center">Total Beban</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-100">
+                            @forelse($bebanPembimbing as $dosen)
+                                @php $totalBeban = (int) $dosen->pembimbing_utama_count + (int) $dosen->pembimbing_pendamping_count; @endphp
+                                <tr class="hover:bg-slate-50/70">
+                                    <td class="px-5 py-4 text-slate-500">{{ $loop->iteration }}</td>
+                                    <td class="px-5 py-4 font-semibold text-slate-900">{{ $dosen->name }}</td>
+                                    <td class="px-5 py-4 text-center text-slate-700">{{ $dosen->pembimbing_utama_count }}</td>
+                                    <td class="px-5 py-4 text-center text-slate-700">{{ $dosen->pembimbing_pendamping_count }}</td>
+                                    <td class="px-5 py-4 text-center"><span class="inline-flex min-w-10 justify-center rounded-full bg-primary-50 px-3 py-1 font-bold text-primary-800">{{ $totalBeban }}</span></td>
+                                </tr>
+                            @empty
+                                <tr><td colspan="5" class="px-5 py-10 text-center text-slate-500">Data beban pembimbing belum tersedia.</td></tr>
+                            @endforelse
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            <p class="mt-3 text-xs text-slate-500">Beban dihitung dari usulan aktif dan diperbarui mengikuti data penugasan pembimbing.</p>
+        </div>
+    </section>
+
+    <section id="jadwal-bulan-ini" class="scroll-mt-20 bg-slate-100 py-16 sm:py-20">
+        <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+            @php
+                $seminarJadwal = collect($jadwalBulanan->get('sempro', collect()))
+                    ->concat($jadwalBulanan->get('semhas', collect()))
+                    ->sortBy(fn ($item) => ($item->tanggal?->format('Y-m-d') ?? '9999-12-31').' '.($item->jam_mulai?->format('H:i') ?? '99:99'))
+                    ->values();
+                $sidangJadwal = $jadwalBulanan->get('sidang', collect());
+                $namaDosenJadwal = fn ($jadwal, $field, $relasi) => $jadwal->{$field} ?? $jadwal->usulanSkripsi?->{$relasi}?->name ?? '-';
+            @endphp
+
+            <div class="mb-8 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+                <div>
+                    <p class="text-sm font-semibold uppercase tracking-[0.18em] text-primary-700">Agenda akademik</p>
+                    <h2 class="mt-2 text-3xl font-bold text-slate-900 sm:text-4xl">Jadwal Sidang Bulan {{ $bulanJadwal }}</h2>
+                    <p class="mt-2 max-w-2xl text-slate-600">Daftar jadwal Sempro, Semhas, dan Sidang yang telah diterbitkan untuk bulan berjalan.</p>
+                </div>
+                <span class="inline-flex w-fit items-center rounded-full border border-primary-100 bg-white px-4 py-2 text-sm font-semibold text-primary-800 shadow-sm">
+                    {{ $jadwalBulanan->flatten()->count() }} jadwal bulan ini
+                </span>
+            </div>
+
+            <div class="space-y-8">
+                @foreach([
+                    ['title' => 'Jadwal Seminar Proposal & Hasil', 'items' => $seminarJadwal, 'seminar' => true],
+                    ['title' => 'Jadwal Sidang', 'items' => $sidangJadwal, 'seminar' => false],
+                ] as $bagian)
+                    <div class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+                        <div class="flex items-center justify-between gap-4 border-b border-slate-200 px-5 py-4 sm:px-6">
+                            <h3 class="text-lg font-bold text-slate-900">{{ $bagian['title'] }}</h3>
+                            <span class="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-600">{{ $bagian['items']->count() }} mahasiswa</span>
+                        </div>
+                        <div class="overflow-x-auto">
+                            <table class="min-w-[920px] w-full border-collapse text-left text-sm">
+                                <thead class="bg-slate-50 text-xs uppercase tracking-wide text-slate-600">
+                                    <tr>
+                                        <th class="border-b border-slate-200 px-4 py-3 text-center">No</th>
+                                        <th class="border-b border-slate-200 px-4 py-3">Nama / NPM</th>
+                                        <th class="border-b border-slate-200 px-4 py-3">Pembimbing</th>
+                                        <th class="border-b border-slate-200 px-4 py-3">Penguji</th>
+                                        <th class="border-b border-slate-200 px-4 py-3">Hari / Tanggal</th>
+                                        <th class="border-b border-slate-200 px-4 py-3">Pukul</th>
+                                        @if($bagian['seminar']) <th class="border-b border-slate-200 px-4 py-3">Seminar</th> @endif
+                                    </tr>
+                                </thead>
+                                <tbody class="divide-y divide-slate-100 text-slate-700">
+                                    @forelse($bagian['items'] as $jadwal)
+                                        <tr class="align-top hover:bg-slate-50/70">
+                                            <td class="px-4 py-4 text-center text-slate-500">{{ $loop->iteration }}</td>
+                                            <td class="px-4 py-4">
+                                                <p class="font-semibold text-slate-900">{{ $jadwal->mahasiswa?->user?->name ?? '-' }}</p>
+                                                <p class="mt-1 text-xs text-slate-500">{{ $jadwal->mahasiswa?->npm ?? '-' }}</p>
+                                            </td>
+                                            <td class="px-4 py-4 leading-6">
+                                                <p>{{ $namaDosenJadwal($jadwal, 'pembimbing_utama', 'pembimbingUtama') }}</p>
+                                                <p>{{ $namaDosenJadwal($jadwal, 'pembimbing_pendamping', 'pembimbingPendamping') }}</p>
+                                            </td>
+                                            <td class="px-4 py-4 leading-6">
+                                                <p>{{ $namaDosenJadwal($jadwal, 'penguji_1', 'penguji1') }}</p>
+                                                <p>{{ $namaDosenJadwal($jadwal, 'penguji_2', 'penguji2') }}</p>
+                                            </td>
+                                            <td class="px-4 py-4">{{ $jadwal->tanggal?->locale('id')->translatedFormat('l, d F Y') ?? '-' }}</td>
+                                            <td class="whitespace-nowrap px-4 py-4">{{ $jadwal->jam_mulai?->format('H.i') ?? '-' }} WIB</td>
+                                            @if($bagian['seminar'])
+                                                <td class="px-4 py-4">{{ $jadwal->jenis === 'sempro' ? 'Proposal' : 'Hasil' }}</td>
+                                            @endif
+                                        </tr>
+                                    @empty
+                                        <tr><td colspan="{{ $bagian['seminar'] ? 7 : 6 }}" class="px-4 py-10 text-center text-slate-500">Belum ada jadwal diterbitkan untuk bagian ini pada bulan {{ $bulanJadwal }}.</td></tr>
+                                    @endforelse
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                @endforeach
+            </div>
+            <p class="mt-4 text-xs text-slate-500">Daftar ini berganti otomatis setiap awal bulan.</p>
         </div>
     </section>
 

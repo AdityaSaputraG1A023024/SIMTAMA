@@ -20,11 +20,6 @@
 
 @section('content')
     <div class="space-y-6">
-        <div>
-            <h2 class="text-2xl font-bold text-gray-900">Approved & Penetapan Dosen</h2>
-            <p class="mt-1 text-gray-600">Seluruh usulan yang lolos reviewer dan pembentukan tim dosen dipantau di satu tabel dengan status waiting atau done.</p>
-        </div>
-
         <div class="grid gap-4 md:grid-cols-3">
             <div class="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
                 <p class="text-sm text-gray-500">Total Data</p>
