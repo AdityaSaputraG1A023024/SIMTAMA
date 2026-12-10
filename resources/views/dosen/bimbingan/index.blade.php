@@ -8,11 +8,6 @@
 
 @section('content')
     <div class="space-y-6">
-        <div>
-            <h2 class="text-2xl font-bold text-gray-900">Mahasiswa Bimbingan</h2>
-            <p class="mt-1 text-gray-600">Daftar mahasiswa yang saat ini ditetapkan kepada Anda sebagai pembimbing.</p>
-        </div>
-
         <div class="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
             <form method="GET" class="grid gap-4 md:grid-cols-2 xl:grid-cols-5">
                 <div class="md:col-span-2">

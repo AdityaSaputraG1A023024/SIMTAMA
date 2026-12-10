@@ -18,11 +18,6 @@
 
 @section('content')
     <div class="space-y-6">
-        <div>
-            <h2 class="text-2xl font-bold text-slate-900">Penilaian Tahap Tugas Akhir</h2>
-            <p class="mt-1 text-sm text-slate-500">Daftar mahasiswa yang menunggu penilaian atau finalisasi pada tahap tugas akhir.</p>
-        </div>
-
         <section class="rounded-xl border border-slate-200 bg-white p-4">
             <form method="GET" class="grid gap-3 md:grid-cols-[minmax(0,1fr),220px,auto] md:items-end">
                 <div>

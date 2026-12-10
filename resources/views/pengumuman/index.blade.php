@@ -16,13 +16,6 @@
 
 @section('content')
     <div class="page-stack">
-        <div class="page-header">
-            <div>
-                <h1 class="page-title">Pengumuman</h1>
-                <p class="page-subtitle">Daftar pengumuman yang ditujukan untuk akun Anda.</p>
-            </div>
-        </div>
-
         @if (session('success'))
             <div class="app-alert app-alert-success">{{ session('success') }}</div>
         @endif

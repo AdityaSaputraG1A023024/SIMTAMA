@@ -21,11 +21,6 @@
 
 @section('content')
     <div class="space-y-6">
-        <div>
-            <h2 class="text-2xl font-bold text-gray-900">Jadwal</h2>
-            <p class="mt-1 text-gray-600">Jadwal yang melibatkan Anda sebagai pembimbing/penguji.</p>
-        </div>
-
         <div class="toolbar-card">
             <form method="GET" class="toolbar-grid">
                 <div class="md:col-span-2">

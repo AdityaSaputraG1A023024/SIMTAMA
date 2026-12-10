@@ -8,15 +8,6 @@
 
 @section('content')
 <div class="page-stack space-y-6">
-
-    {{-- HEADER --}}
-    <div class="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
-        <div>
-            <h2 class="text-2xl font-bold text-gray-800">Review Usulan</h2>
-            <p class="text-sm text-gray-500">Daftar usulan yang menunggu review Anda</p>
-        </div>
-    </div>
-
     {{-- FILTER --}}
     <section class="bg-white rounded-2xl shadow-sm border p-5">
         <form method="GET" action="{{ route('dosen.review.index') }}" 

@@ -55,7 +55,10 @@ class PeriodeSeeder extends Seeder
         ];
 
         foreach ($periodeData as $data) {
-            Periode::create($data);
+            Periode::updateOrCreate(
+                ['jenis' => $data['jenis']],
+                $data
+            );
         }
     }
 }

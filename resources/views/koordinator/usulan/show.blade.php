@@ -186,7 +186,6 @@
             <div class="flex flex-col gap-2 md:flex-row md:items-end md:justify-between">
                 <div>
                     <h3 class="text-lg font-semibold text-slate-900">Riwayat Reviewer</h3>
-                    <p class="mt-1 text-sm text-slate-500">Seluruh histori penugasan reviewer tersusun kronologis agar keputusan berikutnya lebih terarah.</p>
                 </div>
                 <span class="text-sm text-slate-500">{{ $usulan->reviews->count() }} riwayat</span>
             </div>
@@ -331,7 +330,6 @@
                         <div class="flex flex-col gap-2 md:flex-row md:items-start md:justify-between">
                             <div>
                                 <h3 class="text-lg font-semibold text-slate-900">Penentuan Tim Dosen</h3>
-                                <p class="mt-1 text-sm text-slate-500">Pilih slot peran terlebih dahulu, lalu tetapkan dosen dari tabel dengan informasi beban tim yang sudah langsung tersedia.</p>
                             </div>
                             <span class="inline-flex items-center rounded-full bg-emerald-100 px-3 py-1 text-xs font-semibold text-emerald-700">Siap Final Approval</span>
                         </div>
@@ -467,7 +465,6 @@
                         <div class="flex flex-col gap-2 md:flex-row md:items-start md:justify-between">
                             <div>
                                 <h3 class="text-lg font-semibold text-slate-900">Edit Tim Dosen</h3>
-                                <p class="mt-1 text-sm text-slate-500">Gunakan tampilan yang sama untuk memperbarui pembimbing dan penguji tanpa mengubah status approved.</p>
                             </div>
                             <span class="inline-flex items-center rounded-full bg-sky-100 px-3 py-1 text-xs font-semibold text-sky-700">Mode Edit Tim</span>
                         </div>

@@ -20,11 +20,6 @@
 
 @section('content')
     <div class="space-y-6">
-        <div>
-            <h2 class="text-2xl font-bold text-gray-900">Usulan Pending</h2>
-            <p class="mt-1 text-gray-600">Usulan awal sebelum reassign atau approval. Setelah reassign atau approved, data tidak lagi muncul di pending.</p>
-        </div>
-
         <div class="grid gap-4 md:grid-cols-3">
             <div class="rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
                 <p class="text-sm text-gray-500">Total Data</p>

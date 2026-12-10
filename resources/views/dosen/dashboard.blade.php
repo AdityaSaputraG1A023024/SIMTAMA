@@ -124,7 +124,6 @@
                             </svg>
                         </div>
                         <h3 class="empty-state-title">Tidak ada review aktif</h3>
-                        <p class="empty-state-copy">Assignment reviewer baru akan muncul di sini saat koordinator menugaskan Anda.</p>
                     </div>
                 @else
                     <div class="mt-5 space-y-3">

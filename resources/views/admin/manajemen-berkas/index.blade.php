@@ -11,26 +11,23 @@
         'sempro' => [
             'accent' => 'blue',
             'title' => 'Sempro',
-            'subtitle' => 'Atur requirement seminar proposal saja pada tampilan ini.',
         ],
         'semhas' => [
             'accent' => 'emerald',
             'title' => 'Semhas',
-            'subtitle' => 'Kelola dokumen seminar hasil tanpa terganggu tahap lain.',
         ],
         'sidang' => [
             'accent' => 'amber',
             'title' => 'Sidang',
-            'subtitle' => 'Fokus ke dokumen sidang skripsi yang biasanya paling banyak.',
         ],
         'evaluasi_publikasi' => [
             'accent' => 'violet',
             'title' => 'Evaluasi Publikasi',
-            'subtitle' => 'Pisahkan requirement jalur publikasi agar lebih mudah ditinjau.',
         ],
     ];
 
-    $selectedMeta = $stageMeta[$selectedTahap] ?? $stageMeta['sempro'];
+    $selectedTahapKey = isset($selectedTahap) && is_string($selectedTahap) ? $selectedTahap : 'sempro';
+    $selectedMeta = $stageMeta[$selectedTahapKey] ?? $stageMeta['sempro'];
     $activeItems = $selectedRequirements->where('is_active', true);
     $inactiveItems = $selectedRequirements->where('is_active', false);
     $stageCount = $selectedRequirements->count();
@@ -50,12 +47,11 @@
             <div class="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
                 <div>
                     <h2 class="section-title">Pilih Tahap</h2>
-                    <p class="section-copy">Setiap kali memilih tahap, daftar requirement dan form tambah akan otomatis fokus ke tahap tersebut.</p>
                 </div>
                 <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
                     @foreach ($stageOptions as $tahap)
                         @php
-                            $meta = $stageMeta[$tahap] ?? ['accent' => 'slate', 'title' => ucfirst(str_replace('_', ' ', $tahap)), 'subtitle' => ''];
+                            $meta = $stageMeta[$tahap] ?? ['accent' => 'slate', 'title' => ucfirst(str_replace('_', ' ', $tahap))];
                             $isActive = $selectedTahap === $tahap;
                             $count = $groupedRequirements->get($tahap, collect())->count();
                         @endphp
@@ -64,27 +60,23 @@
                             class="rounded-2xl border px-4 py-4 text-left transition {{ $isActive ? 'border-slate-900 bg-slate-900 text-white shadow-lg' : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50' }}"
                         >
                             <div class="flex items-center justify-between gap-3">
-                                <span class="text-sm font-semibold">{{ $meta['title'] }}</span>
-                                <span class="rounded-full px-2.5 py-1 text-[11px] font-semibold {{ $isActive ? 'bg-white/15 text-slate-100' : 'bg-slate-100 text-slate-600' }}">
+                                <span class="text-base font-semibold">{{ $meta['title'] }}</span>
+                                <span class="rounded-full px-2.5 py-1 text-xs font-semibold {{ $isActive ? 'bg-white/15 text-slate-100' : 'bg-slate-100 text-slate-600' }}">
                                     {{ $count }}
                                 </span>
                             </div>
-                            <p class="mt-2 text-xs leading-5 {{ $isActive ? 'text-slate-300' : 'text-slate-500' }}">
-                                {{ $meta['subtitle'] }}
-                            </p>
                         </a>
                     @endforeach
                 </div>
             </div>
         </section>
 
-        <div class="grid gap-6 xl:grid-cols-[1.4fr,0.9fr]">
+        <div class="flex flex-col gap-6">
             <section class="app-panel overflow-hidden">
                 <div class="border-b border-slate-200 bg-slate-50 px-6 py-5 md:px-8">
                     <div class="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
                         <div>
                             <h2 class="text-xl font-bold text-slate-900">{{ $selectedMeta['title'] }}</h2>
-                            <p class="mt-1 text-sm text-slate-600">{{ $selectedMeta['subtitle'] }}</p>
                         </div>
                         <div class="flex flex-wrap gap-2">
                             <span class="status-approved">{{ $activeItems->count() }} aktif</span>
@@ -99,12 +91,12 @@
                             <div class="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
                                 <div class="min-w-0 flex-1">
                                     <div class="flex flex-wrap items-center gap-2">
-                                        <h3 class="text-base font-semibold text-slate-900">{{ $item->nama }}</h3>
+                                        <h3 class="text-lg font-semibold text-slate-900">{{ $item->nama }}</h3>
                                         <span class="{{ $item->is_active ? 'status-approved' : 'status-waiting' }}">
                                             {{ $item->is_active ? 'Aktif' : 'Nonaktif' }}
                                         </span>
                                     </div>
-                                    <div class="mt-2 flex flex-wrap items-center gap-3 text-xs text-slate-500">
+                                    <div class="mt-2 flex flex-wrap items-center gap-3 text-sm text-slate-500">
                                         <span>Kode: <strong class="text-slate-700">{{ $item->kode }}</strong></span>
                                         <span>Urutan: <strong class="text-slate-700">{{ $item->urutan }}</strong></span>
                                     </div>
@@ -151,12 +143,12 @@
                                 <input type="hidden" name="selected_tahap" value="{{ $selectedTahap }}">
 
                                 <div class="md:col-span-2">
-                                    <label class="field-label">Nama Berkas</label>
+                                    <label class="field-label text-sm">Nama Berkas</label>
                                     <input type="text" name="nama" value="{{ old('nama', $item->nama) }}" class="field-input">
                                 </div>
 
                                 <div>
-                                    <label class="field-label">Urutan</label>
+                                    <label class="field-label text-sm">Urutan</label>
                                     <input type="number" name="urutan" min="1" max="999" value="{{ old('urutan', $item->urutan) }}" class="field-input">
                                 </div>
 
@@ -166,7 +158,7 @@
 
                                 @if (($item->berkas_mahasiswa_count ?? 0) > 0)
                                     <div class="md:col-span-2">
-                                        <p class="text-xs text-slate-500">
+                                        <p class="text-sm text-slate-500">
                                             Requirement ini sudah dipakai {{ $item->berkas_mahasiswa_count }} kali pada upload mahasiswa, jadi hanya bisa dinonaktifkan dan tidak bisa dihapus.
                                         </p>
                                     </div>
@@ -176,13 +168,13 @@
                     @empty
                         <div class="empty-state">
                             <h3 class="empty-state-title">Belum ada requirement</h3>
-                            <p class="empty-state-copy">Tahap {{ strtolower($selectedMeta['title']) }} belum memiliki requirement. Tambahkan dari panel di samping.</p>
+                            <p class="empty-state-copy">Tahap {{ strtolower($selectedMeta['title']) }} belum memiliki requirement. Tambahkan melalui formulir di atas.</p>
                         </div>
                     @endforelse
                 </div>
             </section>
 
-            <aside class="space-y-6">
+            <aside class="order-first space-y-6">
                 <section class="form-panel">
                     <div class="space-y-1">
                         <h2 class="section-title">Tambah Requirement Baru</h2>
@@ -195,14 +187,14 @@
                         <input type="hidden" name="selected_tahap" value="{{ $selectedTahap }}">
 
                         <div>
-                            <label class="field-label">Tahap Aktif</label>
+                            <label class="field-label text-sm">Tahap Aktif</label>
                             <div class="rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm font-semibold text-slate-800">
                                 {{ $selectedMeta['title'] }}
                             </div>
                         </div>
 
                         <div>
-                            <label class="field-label">Kode Input</label>
+                            <label class="field-label text-sm">Kode Input</label>
                             <input type="text" name="kode" value="{{ old('kode') }}" class="field-input" placeholder="contoh: surat_revisi">
                             @error('kode')
                                 <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
@@ -210,7 +202,7 @@
                         </div>
 
                         <div>
-                            <label class="field-label">Nama Berkas</label>
+                            <label class="field-label text-sm">Nama Berkas</label>
                             <input type="text" name="nama" value="{{ old('nama') }}" class="field-input" placeholder="Masukkan nama requirement">
                             @error('nama')
                                 <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
@@ -218,7 +210,7 @@
                         </div>
 
                         <div>
-                            <label class="field-label">Urutan</label>
+                            <label class="field-label text-sm">Urutan</label>
                             <input type="number" name="urutan" min="1" max="999" value="{{ old('urutan', $stageCount + 1) }}" class="field-input">
                             @error('urutan')
                                 <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
@@ -227,15 +219,6 @@
 
                         <button type="submit" class="btn btn-primary w-full">Tambah Requirement</button>
                     </form>
-                </section>
-
-                <section class="app-panel p-5 md:p-6">
-                    <h3 class="section-title">Panduan Singkat</h3>
-                    <div class="mt-4 space-y-3 text-sm leading-6 text-slate-600">
-                        <p>Requirement aktif langsung tampil di form mahasiswa.</p>
-                        <p>Requirement nonaktif disembunyikan dari form aktif, tapi histori upload lama tetap aman.</p>
-                        <p>Gunakan urutan kecil untuk requirement yang ingin ditampilkan lebih atas.</p>
-                    </div>
                 </section>
             </aside>
         </div>

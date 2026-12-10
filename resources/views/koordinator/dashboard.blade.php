@@ -233,7 +233,6 @@
                             </svg>
                         </div>
                         <h3 class="empty-state-title">Tidak ada review aktif pribadi</h3>
-                        <p class="empty-state-copy">Assignment reviewer yang ditujukan ke Anda akan muncul di sini tanpa mengganggu antrean koordinasi.</p>
                     </div>
                 @else
                     <div class="mt-5 space-y-3">

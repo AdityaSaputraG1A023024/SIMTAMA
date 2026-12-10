@@ -33,7 +33,13 @@ class KBKSeeder extends Seeder
         ];
 
         foreach ($kbks as $kbk) {
-            KBK::create($kbk);
+            KBK::updateOrCreate(
+                ['kode' => $kbk['kode']],
+                [
+                    'nama' => $kbk['nama'],
+                    'deskripsi' => $kbk['deskripsi'],
+                ]
+            );
         }
     }
 }

@@ -13,11 +13,6 @@
 
 @section('content')
     <div class="space-y-6">
-        <div>
-            <h2 class="text-2xl font-bold text-gray-900">Daftar Dosen</h2>
-            <p class="mt-1 text-gray-600">Pantau beban reviewer, pembimbing, dan penguji seluruh dosen.</p>
-        </div>
-
         <div class="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
             <form method="GET" class="grid gap-3 lg:grid-cols-[minmax(0,1fr),224px,160px,auto] lg:items-end">
                 <div>
