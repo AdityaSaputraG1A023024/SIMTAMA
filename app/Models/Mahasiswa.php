@@ -20,6 +20,9 @@ class Mahasiswa extends Model
         'jalur_selected_at',
         'is_eligible_ta',
         'eligible_checked_at',
+        'eligibility_answers',
+        'eligibility_verified_at',
+        'eligibility_verified_by',
         'dosen_pa_id',
         'alamat',
         'tempat_lahir',
@@ -32,6 +35,8 @@ class Mahasiswa extends Model
         'jalur_selected_at' => 'datetime',
         'is_eligible_ta' => 'boolean',
         'eligible_checked_at' => 'datetime',
+        'eligibility_answers' => 'array',
+        'eligibility_verified_at' => 'datetime',
     ];
 
     public function hasCheckedEligibility(): bool

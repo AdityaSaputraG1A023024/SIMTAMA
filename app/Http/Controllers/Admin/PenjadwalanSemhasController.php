@@ -9,6 +9,7 @@ use App\Models\JadwalPemberitahuan;
 use App\Models\JadwalPendaftaranLog;
 use App\Models\Mahasiswa;
 use App\Models\UsulanSkripsi;
+use App\Services\JadwalConflictService;
 use App\Services\PenilaianTahapService;
 use App\Support\ActiveThesis;
 use Carbon\Carbon;
@@ -18,9 +19,10 @@ use Illuminate\View\View;
 
 class PenjadwalanSemhasController extends Controller
 {
-    public function __construct(private readonly PenilaianTahapService $penilaianTahapService)
-    {
-    }
+    public function __construct(
+        private readonly PenilaianTahapService $penilaianTahapService,
+        private readonly JadwalConflictService $jadwalConflictService,
+    ) {}
 
     public function index(Request $request): View
     {
@@ -119,12 +121,6 @@ class PenjadwalanSemhasController extends Controller
     {
         $jadwal = $this->getOrCreateJadwal($mahasiswa);
         abort_if($jadwal->status === JadwalPendaftaran::STATUS_SCHEDULED, 403, 'Jadwal yang sudah selesai tidak dapat diubah admin.');
-        $oldStatus = $jadwal->status;
-        $oldTanggal = $jadwal->tanggal;
-        $oldJamMulai = $jadwal->jam_mulai;
-        $oldJamSelesai = $jadwal->jam_selesai;
-        $oldRuang = $jadwal->ruang;
-
         $validated = $request->validate([
             'tanggal' => ['nullable', 'date'],
             'jam_mulai' => ['nullable', 'date_format:H:i'],
@@ -161,24 +157,42 @@ class PenjadwalanSemhasController extends Controller
         $usulan = $mahasiswa->latestApprovedUsulanWithTeam();
         $nextStatus = $validated['status'];
 
-        $jadwal->update([
-            'tanggal' => $validated['tanggal'] ?? null,
-            'jam_mulai' => $validated['jam_mulai'] ?? null,
-            'jam_selesai' => $validated['jam_selesai'] ?? null,
-            'ruang' => $validated['ruang'] ?? null,
-            'pembimbing_utama' => $usulan?->pembimbingUtama?->name,
-            'pembimbing_pendamping' => $usulan?->pembimbingPendamping?->name,
-            'penguji_1' => $usulan?->penguji1?->name,
-            'penguji_2' => $usulan?->penguji2?->name,
-            'status' => $nextStatus,
-            'scheduled_at' => $this->resolveScheduledAt($jadwal, $nextStatus),
-        ]);
+        return $this->jadwalConflictService->withSchedulingLock(function () use ($jadwal, $mahasiswa, $usulan, $validated, $nextStatus): RedirectResponse {
+            if ($jadwal->exists) {
+                $jadwal->refresh();
+            }
+            abort_if($jadwal->status === JadwalPendaftaran::STATUS_SCHEDULED, 403, 'Jadwal yang sudah selesai tidak dapat diubah admin.');
 
-        $this->logAndNotify($jadwal, $mahasiswa, $oldStatus, $oldTanggal, $oldJamMulai, $oldJamSelesai, $oldRuang);
+            $oldStatus = $jadwal->status;
+            $oldTanggal = $jadwal->tanggal;
+            $oldJamMulai = $jadwal->jam_mulai;
+            $oldJamSelesai = $jadwal->jam_selesai;
+            $oldRuang = $jadwal->ruang;
 
-        return redirect()
-            ->route('admin.penjadwalan.semhas.index')
-            ->with('success', 'Jadwal semhas berhasil disimpan.');
+            $this->jadwalConflictService->assertScheduleTimeIsComplete($nextStatus, $validated['tanggal'] ?? null, $validated['jam_mulai'] ?? null, $validated['jam_selesai'] ?? null);
+            if ($nextStatus !== JadwalPendaftaran::STATUS_CANCELLED && $usulan && filled($validated['tanggal'] ?? null) && filled($validated['jam_mulai'] ?? null) && filled($validated['jam_selesai'] ?? null)) {
+                $this->jadwalConflictService->assertNoConflict($jadwal, $usulan, $validated['tanggal'], $validated['jam_mulai'], $validated['jam_selesai']);
+            }
+
+            $jadwal->update([
+                'tanggal' => $validated['tanggal'] ?? null,
+                'jam_mulai' => $validated['jam_mulai'] ?? null,
+                'jam_selesai' => $validated['jam_selesai'] ?? null,
+                'ruang' => $validated['ruang'] ?? null,
+                'pembimbing_utama' => $usulan?->pembimbingUtama?->name,
+                'pembimbing_pendamping' => $usulan?->pembimbingPendamping?->name,
+                'penguji_1' => $usulan?->penguji1?->name,
+                'penguji_2' => $usulan?->penguji2?->name,
+                'status' => $nextStatus,
+                'scheduled_at' => $this->resolveScheduledAt($jadwal, $nextStatus),
+            ]);
+
+            $this->logAndNotify($jadwal, $mahasiswa, $oldStatus, $oldTanggal, $oldJamMulai, $oldJamSelesai, $oldRuang);
+
+            return redirect()
+                ->route('admin.penjadwalan.semhas.index')
+                ->with('success', 'Jadwal semhas berhasil disimpan.');
+        });
     }
 
     private function getOrCreateJadwal(Mahasiswa $mahasiswa): JadwalPendaftaran

@@ -19,6 +19,7 @@
 </head>
 <body
     class="app-shell font-sans antialiased"
+    data-user-role="{{ auth()->user()?->role ?? 'guest' }}"
     x-data="{ sidebarOpen: false, isDesktop: false }"
     x-init="
         const syncSidebar = () => {
@@ -45,7 +46,7 @@
                 </div>
             </a>
 
-            <nav class="min-h-0 flex-1 space-y-1 overflow-y-auto px-4 py-6">
+            <nav id="app-sidebar-nav" class="min-h-0 flex-1 space-y-1 overflow-y-auto px-4 py-6">
                 @yield('navigation')
             </nav>
 
@@ -110,7 +111,7 @@
             </div>
         </aside>
 
-        <main class="min-w-0 flex-1 bg-slate-50">
+        <main data-responsive-tables class="min-w-0 flex-1 bg-slate-50">
             <header class="sticky top-0 z-20 border-b border-slate-200 bg-white px-4 md:px-6">
                 <div class="flex h-20 items-center justify-between gap-3">
                     <div class="flex min-w-0 items-center gap-3">
@@ -162,6 +163,26 @@
         x-transition:leave-start="opacity-100"
         x-transition:leave-end="opacity-0"
     ></div>
+
+    <script>
+        (() => {
+            const nav = document.getElementById('app-sidebar-nav');
+            if (!nav) return;
+
+            const role = document.body.dataset.userRole || 'guest';
+            const storageKey = `simtama.sidebar.scroll.${role}`;
+            const restoreScroll = () => {
+                const savedPosition = sessionStorage.getItem(storageKey);
+                if (savedPosition !== null) nav.scrollTop = Number(savedPosition) || 0;
+            };
+
+            requestAnimationFrame(restoreScroll);
+            window.addEventListener('pageshow', restoreScroll);
+            nav.addEventListener('scroll', () => {
+                sessionStorage.setItem(storageKey, String(nav.scrollTop));
+            }, { passive: true });
+        })();
+    </script>
 
     @stack('scripts')
 </body>

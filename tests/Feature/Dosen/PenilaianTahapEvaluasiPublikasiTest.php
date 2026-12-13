@@ -7,6 +7,7 @@ use App\Models\HasilTahap;
 use App\Models\JadwalPendaftaran;
 use App\Models\KBK;
 use App\Models\Mahasiswa;
+use App\Models\PersyaratanBerkas;
 use App\Models\PenilaianTahap;
 use App\Models\User;
 use App\Models\UsulanSkripsi;
@@ -16,6 +17,34 @@ use Tests\TestCase;
 class PenilaianTahapEvaluasiPublikasiTest extends TestCase
 {
     use RefreshDatabase;
+
+    public function test_admin_index_only_lists_students_ready_for_evaluasi_publikasi(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $context = $this->createEvaluasiPublikasiContext();
+
+        $response = $this->actingAs($admin)->get(route('admin.penjadwalan.evaluasi-publikasi.index'));
+        $response->assertOk();
+        $this->assertTrue($response->viewData('mahasiswaList')->contains('id', $context['mahasiswa']->id));
+
+        $berkas = BerkasMahasiswa::query()
+            ->where('usulan_skripsi_id', $context['usulan']->id)
+            ->firstOrFail();
+        $berkas->delete();
+
+        $response = $this->get(route('admin.penjadwalan.evaluasi-publikasi.index'));
+        $this->assertFalse($response->viewData('mahasiswaList')->contains('id', $context['mahasiswa']->id));
+
+        $this->createApprovedRequirementFile($context['mahasiswa'], $context['usulan'], $berkas->persyaratanBerkas);
+
+        HasilTahap::query()
+            ->where('usulan_skripsi_id', $context['usulan']->id)
+            ->where('tahap', 'sempro')
+            ->delete();
+
+        $response = $this->get(route('admin.penjadwalan.evaluasi-publikasi.index'));
+        $this->assertFalse($response->viewData('mahasiswaList')->contains('id', $context['mahasiswa']->id));
+    }
 
     public function test_admin_schedule_creation_generates_four_evaluasi_publikasi_evaluators(): void
     {
@@ -169,17 +198,20 @@ class PenilaianTahapEvaluasiPublikasiTest extends TestCase
             'penguji_2_id' => $penguji2->id,
         ]);
 
-        BerkasMahasiswa::create([
-            'mahasiswa_id' => $mahasiswa->id,
+        HasilTahap::create([
             'usulan_skripsi_id' => $usulan->id,
-            'jenis_berkas' => 'evaluasi_publikasi',
-            'nama_berkas' => 'Berkas Evaluasi Publikasi',
-            'file_path' => 'evaluasi-publikasi/test.pdf',
-            'file_name' => 'test.pdf',
-            'file_size' => 512,
-            'status' => 'approved',
-            'uploaded_at' => now(),
+            'tahap' => 'sempro',
+            'status' => 'lulus',
+            'percobaan_ke' => 1,
+            'ditentukan_oleh' => $pembimbingUtama->id,
+            'catatan' => 'Sempro telah difinalisasi',
         ]);
+
+        PersyaratanBerkas::query()
+            ->where('tahap', PersyaratanBerkas::TAHAP_EVALUASI_PUBLIKASI)
+            ->where('is_active', true)
+            ->get()
+            ->each(fn (PersyaratanBerkas $requirement) => $this->createApprovedRequirementFile($mahasiswa, $usulan, $requirement));
 
         return [
             'mahasiswa' => $mahasiswa,
@@ -189,5 +221,21 @@ class PenilaianTahapEvaluasiPublikasiTest extends TestCase
             'penguji_1' => $penguji1,
             'penguji_2' => $penguji2,
         ];
+    }
+
+    private function createApprovedRequirementFile(Mahasiswa $mahasiswa, UsulanSkripsi $usulan, PersyaratanBerkas $requirement): void
+    {
+        BerkasMahasiswa::create([
+            'mahasiswa_id' => $mahasiswa->id,
+            'usulan_skripsi_id' => $usulan->id,
+            'persyaratan_berkas_id' => $requirement->id,
+            'jenis_berkas' => 'evaluasi_publikasi',
+            'nama_berkas' => $requirement->nama,
+            'file_path' => 'evaluasi-publikasi/' . $requirement->kode . '.pdf',
+            'file_name' => $requirement->kode . '.pdf',
+            'file_size' => 512,
+            'status' => 'approved',
+            'uploaded_at' => now(),
+        ]);
     }
 }

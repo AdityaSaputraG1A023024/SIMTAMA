@@ -9,6 +9,7 @@ use App\Models\JadwalPemberitahuan;
 use App\Models\JadwalPendaftaranLog;
 use App\Models\Mahasiswa;
 use App\Models\UsulanSkripsi;
+use App\Services\JadwalConflictService;
 use App\Services\PenilaianTahapService;
 use App\Support\ActiveThesis;
 use Carbon\Carbon;
@@ -19,9 +20,10 @@ use Illuminate\View\View;
 
 class PenjadwalanSidangController extends Controller
 {
-    public function __construct(private readonly PenilaianTahapService $penilaianTahapService)
-    {
-    }
+    public function __construct(
+        private readonly PenilaianTahapService $penilaianTahapService,
+        private readonly JadwalConflictService $jadwalConflictService,
+    ) {}
 
     public function index(Request $request): View
     {
@@ -151,12 +153,6 @@ class PenjadwalanSidangController extends Controller
     {
         [$jadwal, $isRetakeDraft] = $this->resolveEditableJadwal($mahasiswa);
         abort_if($jadwal->exists && $jadwal->status === JadwalPendaftaran::STATUS_SCHEDULED, 403, 'Jadwal yang sudah selesai tidak dapat diubah admin.');
-        $oldStatus = $jadwal->status ?? JadwalPendaftaran::STATUS_PENDING;
-        $oldTanggal = $jadwal->tanggal;
-        $oldJamMulai = $jadwal->jam_mulai;
-        $oldJamSelesai = $jadwal->jam_selesai;
-        $oldRuang = $jadwal->ruang;
-
         $validated = $request->validate([
             'tanggal' => ['nullable', 'date'],
             'jam_mulai' => ['nullable', 'date_format:H:i'],
@@ -193,35 +189,50 @@ class PenjadwalanSidangController extends Controller
         $usulan = $mahasiswa->latestApprovedUsulanWithTeam();
         $nextStatus = $validated['status'];
 
-        if (!$jadwal->exists) {
-            $jadwal = $this->createJadwalAttempt($mahasiswa, $jadwal->attempt_ke ?? 1);
-        }
+        return $this->jadwalConflictService->withSchedulingLock(function () use ($jadwal, $mahasiswa, $usulan, $validated, $nextStatus, $isRetakeDraft): RedirectResponse {
+            if ($jadwal->exists) {
+                $jadwal->refresh();
+            }
+            abort_if($jadwal->status === JadwalPendaftaran::STATUS_SCHEDULED, 403, 'Jadwal yang sudah selesai tidak dapat diubah admin.');
 
-        $jadwal->update([
-            'tanggal' => $validated['tanggal'] ?? null,
-            'jam_mulai' => $validated['jam_mulai'] ?? null,
-            'jam_selesai' => $validated['jam_selesai'] ?? null,
-            'ruang' => $validated['ruang'] ?? null,
-            'pembimbing_utama' => $usulan?->pembimbingUtama?->name,
-            'pembimbing_pendamping' => $usulan?->pembimbingPendamping?->name,
-            'penguji_1' => $usulan?->penguji1?->name,
-            'penguji_2' => $usulan?->penguji2?->name,
-            'status' => $nextStatus,
-            'scheduled_at' => $this->resolveScheduledAt($jadwal, $nextStatus),
-        ]);
+            $oldStatus = $jadwal->status;
+            $oldTanggal = $jadwal->tanggal;
+            $oldJamMulai = $jadwal->jam_mulai;
+            $oldJamSelesai = $jadwal->jam_selesai;
+            $oldRuang = $jadwal->ruang;
 
-        // Jadwal sidang yang sudah ada (misalnya draft lama) melewati
-        // createJadwalAttempt(), jadi pastikan assignment ikut tersinkron
-        // setiap kali jadwal disimpan sebagai siap dinilai.
-        if (in_array($nextStatus, JadwalPendaftaran::assessableStatuses(), true) && $usulan?->hasCompleteTeam()) {
-            $this->penilaianTahapService->createAssignmentsFromJadwal($jadwal->fresh());
-        }
+            $this->jadwalConflictService->assertScheduleTimeIsComplete($nextStatus, $validated['tanggal'] ?? null, $validated['jam_mulai'] ?? null, $validated['jam_selesai'] ?? null);
+            if ($nextStatus !== JadwalPendaftaran::STATUS_CANCELLED && $usulan && filled($validated['tanggal'] ?? null) && filled($validated['jam_mulai'] ?? null) && filled($validated['jam_selesai'] ?? null)) {
+                $this->jadwalConflictService->assertNoConflict($jadwal, $usulan, $validated['tanggal'], $validated['jam_mulai'], $validated['jam_selesai']);
+            }
 
-        $this->logAndNotify($jadwal, $mahasiswa, $oldStatus, $oldTanggal, $oldJamMulai, $oldJamSelesai, $oldRuang);
+            if (!$jadwal->exists) {
+                $jadwal = $this->createJadwalAttempt($mahasiswa, $jadwal->attempt_ke ?? 1);
+            }
 
-        return redirect()
-            ->route('admin.penjadwalan.sidang.index')
-            ->with('success', $isRetakeDraft ? 'Jadwal ulang sidang berhasil disimpan.' : 'Jadwal sidang berhasil disimpan.');
+            $jadwal->update([
+                'tanggal' => $validated['tanggal'] ?? null,
+                'jam_mulai' => $validated['jam_mulai'] ?? null,
+                'jam_selesai' => $validated['jam_selesai'] ?? null,
+                'ruang' => $validated['ruang'] ?? null,
+                'pembimbing_utama' => $usulan?->pembimbingUtama?->name,
+                'pembimbing_pendamping' => $usulan?->pembimbingPendamping?->name,
+                'penguji_1' => $usulan?->penguji1?->name,
+                'penguji_2' => $usulan?->penguji2?->name,
+                'status' => $nextStatus,
+                'scheduled_at' => $this->resolveScheduledAt($jadwal, $nextStatus),
+            ]);
+
+            if (in_array($nextStatus, JadwalPendaftaran::assessableStatuses(), true) && $usulan?->hasCompleteTeam()) {
+                $this->penilaianTahapService->createAssignmentsFromJadwal($jadwal->fresh());
+            }
+
+            $this->logAndNotify($jadwal, $mahasiswa, $oldStatus, $oldTanggal, $oldJamMulai, $oldJamSelesai, $oldRuang);
+
+            return redirect()
+                ->route('admin.penjadwalan.sidang.index')
+                ->with('success', $isRetakeDraft ? 'Jadwal ulang sidang berhasil disimpan.' : 'Jadwal sidang berhasil disimpan.');
+        });
     }
 
     private function resolveEditableJadwal(Mahasiswa $mahasiswa): array

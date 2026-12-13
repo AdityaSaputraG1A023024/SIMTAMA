@@ -55,7 +55,7 @@ class JadwalStatusFlowTest extends TestCase
         ]);
     }
 
-    public function test_admin_can_save_published_schedule_without_tanggal_jam_or_ruang(): void
+    public function test_admin_cannot_publish_schedule_without_tanggal_and_jam(): void
     {
         $admin = User::factory()->create(['role' => 'admin']);
         $context = $this->createSchedulingContext();
@@ -68,16 +68,42 @@ class JadwalStatusFlowTest extends TestCase
             'status' => JadwalPendaftaran::STATUS_DONE,
         ]);
 
-        $response->assertRedirect(route('admin.penjadwalan.sempro.index'));
+        $response->assertSessionHasErrors('tanggal');
 
         $jadwal = JadwalPendaftaran::query()->firstOrFail();
 
-        $this->assertSame(JadwalPendaftaran::STATUS_DONE, $jadwal->status);
+        $this->assertSame(JadwalPendaftaran::STATUS_PENDING, $jadwal->status);
         $this->assertNull($jadwal->tanggal);
         $this->assertNull($jadwal->jam_mulai);
         $this->assertNull($jadwal->jam_selesai);
         $this->assertNull($jadwal->ruang);
-        $this->assertNotNull($jadwal->scheduled_at);
+        $this->assertNull($jadwal->scheduled_at);
+    }
+
+    public function test_admin_cannot_schedule_same_lecturers_during_an_existing_stage(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $context = $this->createSchedulingContext();
+        $existing = $this->createJadwalForStatus($context, JadwalPendaftaran::STATUS_DONE, 'Jadwal semhas', now(), 'semhas');
+        $this->assertNotNull($context['mahasiswa']->latestApprovedUsulanWithTeam());
+        $this->assertDatabaseHas('jadwal_pendaftaran', ['id' => $existing->id, 'status' => JadwalPendaftaran::STATUS_DONE]);
+        $response = $this->actingAs($admin)
+            ->post(route('admin.penjadwalan.sempro.update', $context['mahasiswa']), [
+                'tanggal' => '2026-04-20',
+                'jam_mulai' => '10:00',
+                'jam_selesai' => '12:00',
+                'ruang' => 'Ruang Ujian',
+                'status' => JadwalPendaftaran::STATUS_DONE,
+            ]);
+        $response->assertRedirect();
+        $response->assertSessionHasErrors('jam_mulai');
+
+        $this->assertDatabaseMissing('jadwal_pendaftaran', [
+            'mahasiswa_id' => $context['mahasiswa']->id,
+            'jenis' => 'sempro',
+            'tanggal' => '2026-04-20',
+            'status' => JadwalPendaftaran::STATUS_DONE,
+        ]);
     }
 
     public function test_mahasiswa_and_dosen_only_see_visible_jadwal_statuses(): void
@@ -140,8 +166,8 @@ class JadwalStatusFlowTest extends TestCase
             'jenis' => 'sempro',
             'status' => JadwalPendaftaran::STATUS_SCHEDULED,
             'tanggal' => '2026-04-20',
-            'jam_mulai' => now()->setTime(9, 0),
-            'jam_selesai' => now()->setTime(11, 0),
+            'jam_mulai' => '09:00',
+            'jam_selesai' => '11:00',
             'ruang' => 'Ruang Ujian',
             'pembimbing_utama' => $context['pembimbing_utama']->name,
             'pembimbing_pendamping' => $context['pembimbing_pendamping']->name,
@@ -262,8 +288,8 @@ class JadwalStatusFlowTest extends TestCase
             'jenis' => $jenis,
             'status' => $status,
             'tanggal' => '2026-04-20',
-            'jam_mulai' => now()->setTime(9, 0),
-            'jam_selesai' => now()->setTime(11, 0),
+            'jam_mulai' => '09:00',
+            'jam_selesai' => '11:00',
             'ruang' => 'Ruang Ujian',
             'pembimbing_utama' => $context['pembimbing_utama']->name,
             'pembimbing_pendamping' => $context['pembimbing_pendamping']->name,

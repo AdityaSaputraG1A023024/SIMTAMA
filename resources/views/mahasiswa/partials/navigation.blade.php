@@ -25,16 +25,6 @@
     Pendaftaran Tugas Akhir
 </x-sidebar-link>
 
-@unless($mahasiswa->hasSelectedJalur())
-<div class="px-3 pt-2 text-xs {{ $mahasiswa->is_eligible_ta ? 'text-blue-600' : 'text-amber-600' }}">
-    @if($mahasiswa->is_eligible_ta)
-        <span class="font-semibold">Eligibility selesai</span><br>Lanjutkan pilih jalur skripsi
-    @else
-        <span class="font-semibold">Langkah berikutnya</span><br>Lengkapi cek eligibility terlebih dahulu
-    @endif
-</div>
-@endunless
-
 @if($mahasiswa->hasSelectedJalur())
     <div class="border-t my-4"></div>
     <div class="mb-2">

@@ -62,6 +62,7 @@
 
         <form method="POST" action="{{ route('admin.penjadwalan.sidang.update', $mahasiswa) }}" class="space-y-6 rounded-xl border border-gray-200 bg-white p-6 shadow-sm">
             @csrf
+            <p class="text-sm text-gray-500">Sistem memeriksa bentrok dengan jadwal semua pembimbing dan penguji. Slot yang bertabrakan tidak dapat disimpan.</p>
             <div class="grid gap-4 md:grid-cols-2">
                 <div>
                     <label class="text-xs font-semibold uppercase tracking-wide text-gray-500">Status Jadwal</label>

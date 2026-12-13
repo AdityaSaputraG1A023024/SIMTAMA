@@ -140,8 +140,10 @@ class DashboardController extends Controller
             [
                 'title' => 'Cek Eligibility',
                 'description' => $eligibilityDone
-                    ? 'Kelayakan Tugas Akhir sudah dikonfirmasi.'
-                    : 'Lengkapi self-assessment kelayakan.',
+                    ? 'Kelayakan Tugas Akhir sudah diverifikasi admin.'
+                    : ($mahasiswa->eligible_checked_at && !$mahasiswa->eligibility_verified_at
+                        ? 'Pernyataan sudah dikirim dan menunggu verifikasi admin.'
+                        : 'Kirim pernyataan kelayakan untuk diperiksa admin.'),
                 'state' => $eligibilityDone ? 'done' : 'current',
             ],
             [
@@ -219,9 +221,13 @@ class DashboardController extends Controller
     {
         if (! $mahasiswa->isEligibleForTa()) {
             return [
-                'label' => 'Cek Kelayakan Tugas Akhir',
-                'route' => route('mahasiswa.eligibility.index'),
-                'helper' => 'Isi self-assessment sebelum memilih jalur.',
+                'label' => $mahasiswa->eligible_checked_at && !$mahasiswa->eligibility_verified_at
+                    ? 'Pantau Verifikasi Eligibility'
+                    : 'Kirim Pernyataan Eligibility',
+                'route' => route('mahasiswa.enrollment-process.show'),
+                'helper' => $mahasiswa->eligible_checked_at && !$mahasiswa->eligibility_verified_at
+                    ? 'Pernyataan Anda sedang diperiksa admin.'
+                    : 'Admin akan memeriksa data akademik sebelum Anda memilih jalur.',
             ];
         }
 

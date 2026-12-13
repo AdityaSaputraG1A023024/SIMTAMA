@@ -65,11 +65,11 @@
 
             <!-- Content -->
             <div class="p-8">
-                @if (!$mahasiswa->is_eligible_ta)
+                @if (!$mahasiswa->is_eligible_ta && (!$mahasiswa->eligible_checked_at || $mahasiswa->eligibility_verified_at))
                     <!-- Status before checking -->
                     <div class="mb-6 p-4 bg-blue-50 border border-blue-200 rounded-xl">
                         <p class="text-sm text-blue-800">
-                            <span class="font-semibold">Status:</span> Anda belum melakukan pengecekan kelayakan. Jawab semua pertanyaan dengan <strong>Ya</strong> untuk dapat melanjutkan ke pemilihan jalur.
+                            <span class="font-semibold">Status:</span> Isi pernyataan kelayakan. Admin akan memeriksa data akademik sebelum Anda dapat memilih jalur.
                         </p>
                     </div>
 
@@ -143,13 +143,18 @@
                         <!-- Action Button -->
                         <div class="flex items-center justify-end pt-6 border-t border-gray-200">
                             <button type="submit" class="inline-flex items-center gap-2 px-6 py-3 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-xl transition shadow-md hover:shadow-lg">
-                                <span>Cek Kelayakan</span>
+                                <span>Kirim untuk Verifikasi</span>
                                 <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7l5 5m0 0l-5 5m5-5H6"></path>
                                 </svg>
                             </button>
                         </div>
                     </form>
+                @elseif(!$mahasiswa->is_eligible_ta)
+                    <div class="rounded-xl border border-amber-200 bg-amber-50 p-5">
+                        <p class="font-semibold text-amber-900">Pernyataan eligibility menunggu verifikasi admin.</p>
+                        <p class="mt-1 text-sm text-amber-800">Pilihan jalur akan tersedia setelah data akademik Anda diperiksa.</p>
+                    </div>
                 @else
                     <!-- Eligibility Passed -->
                     <div class="space-y-6">
@@ -160,7 +165,7 @@
                             <div class="flex-1">
                                 <p class="font-semibold text-green-800">Selamat! Anda memenuhi syarat untuk mengambil Tugas Akhir</p>
                                 <p class="text-sm text-green-700 mt-1">
-                                    Diperiksa pada {{ $mahasiswa->eligible_checked_at->locale('id')->translatedFormat('d F Y, H:i') }} WIB
+                                    Diverifikasi admin pada {{ $mahasiswa->eligibility_verified_at->locale('id')->translatedFormat('d F Y, H:i') }} WIB
                                 </p>
                             </div>
                         </div>
@@ -452,7 +457,7 @@
                 </svg>
                 <div>
                     <h4 class="font-semibold text-blue-900 mb-1">Catatan Penting</h4>
-                    <p class="text-sm text-blue-800">Semua jawaban eligibility harus "Ya" untuk dapat melanjutkan. Pilihan jalur tidak dapat diubah setelah dikonfirmasi.</p>
+                    <p class="text-sm text-blue-800">Semua jawaban harus "Ya" dan disetujui admin sebelum memilih jalur. Pilihan jalur tidak dapat diubah setelah dikonfirmasi.</p>
                 </div>
             </div>
         </div>
