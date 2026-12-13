@@ -121,12 +121,6 @@ class PenjadwalanSemhasController extends Controller
     {
         $jadwal = $this->getOrCreateJadwal($mahasiswa);
         abort_if($jadwal->status === JadwalPendaftaran::STATUS_SCHEDULED, 403, 'Jadwal yang sudah selesai tidak dapat diubah admin.');
-        $oldStatus = $jadwal->status;
-        $oldTanggal = $jadwal->tanggal;
-        $oldJamMulai = $jadwal->jam_mulai;
-        $oldJamSelesai = $jadwal->jam_selesai;
-        $oldRuang = $jadwal->ruang;
-
         $validated = $request->validate([
             'tanggal' => ['nullable', 'date'],
             'jam_mulai' => ['nullable', 'date_format:H:i'],
