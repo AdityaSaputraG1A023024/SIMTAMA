@@ -82,6 +82,9 @@
 
     <section id="beban-pembimbing" class="scroll-mt-20 bg-white py-16 sm:py-20">
         <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+            @php
+                $bebanMaksimum = max(1, (int) $bebanPembimbing->max(fn ($dosen) => (int) $dosen->pembimbing_utama_count + (int) $dosen->pembimbing_pendamping_count));
+            @endphp
             <div class="mb-8 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
                 <div>
                     <p class="text-sm font-semibold uppercase tracking-[0.18em] text-primary-700">Distribusi bimbingan</p>
@@ -91,36 +94,45 @@
                 <span class="inline-flex w-fit items-center rounded-full border border-slate-200 bg-slate-50 px-4 py-2 text-sm font-semibold text-slate-700">{{ $bebanPembimbing->count() }} dosen</span>
             </div>
 
-            <div class="overflow-hidden rounded-2xl border border-slate-200 shadow-sm">
-                <div class="overflow-x-auto">
-                    <table class="min-w-full divide-y divide-slate-200 bg-white text-sm">
-                        <thead class="bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-600">
-                            <tr>
-                                <th class="px-5 py-4">No</th>
-                                <th class="px-5 py-4">Nama Dosen</th>
-                                <th class="px-5 py-4 text-center">Pembimbing Utama</th>
-                                <th class="px-5 py-4 text-center">Pembimbing Pendamping</th>
-                                <th class="px-5 py-4 text-center">Total Beban</th>
-                            </tr>
-                        </thead>
-                        <tbody class="divide-y divide-slate-100">
-                            @forelse($bebanPembimbing as $dosen)
-                                @php $totalBeban = (int) $dosen->pembimbing_utama_count + (int) $dosen->pembimbing_pendamping_count; @endphp
-                                <tr class="hover:bg-slate-50/70">
-                                    <td class="px-5 py-4 text-slate-500">{{ $loop->iteration }}</td>
-                                    <td class="px-5 py-4 font-semibold text-slate-900">{{ $dosen->name }}</td>
-                                    <td class="px-5 py-4 text-center text-slate-700">{{ $dosen->pembimbing_utama_count }}</td>
-                                    <td class="px-5 py-4 text-center text-slate-700">{{ $dosen->pembimbing_pendamping_count }}</td>
-                                    <td class="px-5 py-4 text-center"><span class="inline-flex min-w-10 justify-center rounded-full bg-primary-50 px-3 py-1 font-bold text-primary-800">{{ $totalBeban }}</span></td>
-                                </tr>
-                            @empty
-                                <tr><td colspan="5" class="px-5 py-10 text-center text-slate-500">Data beban pembimbing belum tersedia.</td></tr>
-                            @endforelse
-                        </tbody>
-                    </table>
+            <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-8">
+                <div class="mb-7 flex flex-wrap items-center justify-between gap-4">
+                    <div>
+                        <h3 class="font-semibold text-slate-900">Sebaran mahasiswa bimbingan</h3>
+                        <p class="mt-1 text-sm text-slate-500">Perbandingan jumlah mahasiswa per dosen</p>
+                    </div>
+                    <div class="flex flex-wrap gap-x-5 gap-y-2 text-xs font-medium text-slate-600" aria-label="Legenda grafik">
+                        <span class="inline-flex items-center gap-2"><span class="h-3 w-3 rounded-sm bg-primary-700"></span>Pembimbing Utama</span>
+                        <span class="inline-flex items-center gap-2"><span class="h-3 w-3 rounded-sm bg-cyan-500"></span>Pembimbing Pendamping</span>
+                    </div>
+                </div>
+                <div class="space-y-5" role="list" aria-label="Grafik beban dosen pembimbing">
+                    @forelse($bebanPembimbing as $dosen)
+                        @php
+                            $jumlahUtama = (int) $dosen->pembimbing_utama_count;
+                            $jumlahPendamping = (int) $dosen->pembimbing_pendamping_count;
+                            $totalBeban = $jumlahUtama + $jumlahPendamping;
+                            $lebarUtama = $jumlahUtama / $bebanMaksimum * 100;
+                            $lebarPendamping = $jumlahPendamping / $bebanMaksimum * 100;
+                        @endphp
+                        <div class="grid grid-cols-1 gap-2 sm:grid-cols-[minmax(10rem,15rem)_1fr_3rem] sm:items-center sm:gap-5" role="listitem" aria-label="{{ $dosen->name }}: {{ $jumlahUtama }} mahasiswa pembimbing utama, {{ $jumlahPendamping }} pembimbing pendamping, total {{ $totalBeban }}">
+                            <div class="min-w-0">
+                                <p class="truncate text-sm font-semibold text-slate-800" title="{{ $dosen->name }}">{{ $dosen->name }}</p>
+                                <p class="mt-0.5 text-xs text-slate-500">PU {{ $jumlahUtama }} <span class="px-1 text-slate-300">|</span> PP {{ $jumlahPendamping }}</p>
+                            </div>
+                            <div class="relative h-7 overflow-hidden rounded-md bg-slate-100" style="background-image: linear-gradient(to right, transparent calc(25% - 1px), #e2e8f0 25%, transparent calc(25% + 1px), transparent calc(50% - 1px), #e2e8f0 50%, transparent calc(50% + 1px), transparent calc(75% - 1px), #e2e8f0 75%, transparent calc(75% + 1px));">
+                                <div class="relative z-10 flex h-full overflow-hidden rounded-md">
+                                    <div class="h-full bg-primary-700 transition-all" style="width: {{ $lebarUtama }}%"></div>
+                                    <div class="h-full bg-cyan-500 transition-all" style="width: {{ $lebarPendamping }}%"></div>
+                                </div>
+                            </div>
+                            <div class="text-left text-sm font-bold tabular-nums text-slate-800 sm:text-right">{{ $totalBeban }}</div>
+                        </div>
+                    @empty
+                        <p class="py-10 text-center text-sm text-slate-500">Data beban pembimbing belum tersedia.</p>
+                    @endforelse
                 </div>
             </div>
-            <p class="mt-3 text-xs text-slate-500">Beban dihitung dari usulan aktif dan diperbarui mengikuti data penugasan pembimbing.</p>
+            <p class="mt-3 text-xs text-slate-500">Skala grafik mengikuti beban tertinggi. Beban dihitung dari usulan aktif; PU = Pembimbing Utama dan PP = Pembimbing Pendamping.</p>
         </div>
     </section>
 
