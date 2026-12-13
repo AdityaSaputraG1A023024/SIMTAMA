@@ -99,6 +99,7 @@
         <!-- WAKTU -->
         <div class="space-y-4">
             <h3 class="text-base font-semibold text-gray-800">Waktu Pelaksanaan</h3>
+            <p class="text-sm text-gray-500">Sistem memeriksa bentrok dengan jadwal semua pembimbing dan penguji. Slot yang bertabrakan tidak dapat disimpan.</p>
 
             <div>
                 <label class="block text-sm text-gray-600 mb-1">Tanggal</label>

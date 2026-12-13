@@ -10,7 +10,6 @@
     <div class="space-y-6">
         <div>
             <h2 class="text-2xl font-bold text-gray-900">Penjadwalan Evaluasi Publikasi</h2>
-            <p class="mt-1 text-gray-600">Mahasiswa yang berkas evaluasi publikasi sudah approved dan siap dijadwalkan.</p>
         </div>
 
         <div class="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">

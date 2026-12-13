@@ -180,6 +180,9 @@ class PendaftaranEvaluasiPublikasiController extends Controller
     private function ensureJadwalIfApproved(Mahasiswa $mahasiswa, UsulanSkripsi $usulan): void
     {
         ActiveThesis::guardActive($usulan);
+        if (!$mahasiswa->isJalurPublikasi() || !ActiveThesis::hasFinalizedStage($usulan, 'sempro')) {
+            return;
+        }
         if (!$this->berkasRequirementService->stageIsFullyApproved($usulan, PersyaratanBerkas::TAHAP_EVALUASI_PUBLIKASI)) {
             return;
         }

@@ -8,7 +8,10 @@ use App\Models\JadwalPendaftaran;
 use App\Models\JadwalPemberitahuan;
 use App\Models\JadwalPendaftaranLog;
 use App\Models\Mahasiswa;
+use App\Models\PersyaratanBerkas;
 use App\Models\UsulanSkripsi;
+use App\Services\BerkasRequirementService;
+use App\Services\JadwalConflictService;
 use App\Services\PenilaianTahapService;
 use App\Support\ActiveThesis;
 use Carbon\Carbon;
@@ -18,9 +21,11 @@ use Illuminate\View\View;
 
 class PenjadwalanEvaluasiPublikasiController extends Controller
 {
-    public function __construct(private readonly PenilaianTahapService $penilaianTahapService)
-    {
-    }
+    public function __construct(
+        private readonly PenilaianTahapService $penilaianTahapService,
+        private readonly BerkasRequirementService $berkasRequirementService,
+        private readonly JadwalConflictService $jadwalConflictService,
+    ) {}
 
     public function index(Request $request): View
     {
@@ -161,6 +166,11 @@ class PenjadwalanEvaluasiPublikasiController extends Controller
         $usulan = $mahasiswa->latestApprovedUsulanWithTeam();
         $nextStatus = $validated['status'];
 
+        $this->jadwalConflictService->assertScheduleTimeIsComplete($nextStatus, $validated['tanggal'] ?? null, $validated['jam_mulai'] ?? null, $validated['jam_selesai'] ?? null);
+        if ($nextStatus !== JadwalPendaftaran::STATUS_CANCELLED && $usulan && filled($validated['tanggal'] ?? null) && filled($validated['jam_mulai'] ?? null) && filled($validated['jam_selesai'] ?? null)) {
+            $this->jadwalConflictService->assertNoConflict($jadwal, $usulan, $validated['tanggal'], $validated['jam_mulai'], $validated['jam_selesai']);
+        }
+
         $jadwal->update([
             'tanggal' => $validated['tanggal'] ?? null,
             'jam_mulai' => $validated['jam_mulai'] ?? null,
@@ -191,6 +201,9 @@ class PenjadwalanEvaluasiPublikasiController extends Controller
 
         abort_if(!$latestBerkas, 404);
         ActiveThesis::guardActive($usulan);
+        abort_unless($mahasiswa->isJalurPublikasi(), 403, 'Tahap evaluasi publikasi hanya untuk jalur publikasi.');
+        abort_unless(ActiveThesis::hasFinalizedStage($usulan, 'sempro'), 403, 'Sempro harus difinalisasi sebelum penjadwalan evaluasi publikasi.');
+        abort_unless($this->berkasRequirementService->stageIsFullyApproved($usulan, PersyaratanBerkas::TAHAP_EVALUASI_PUBLIKASI), 403, 'Seluruh berkas evaluasi publikasi harus disetujui sebelum penjadwalan.');
 
         $jadwal = JadwalPendaftaran::firstOrCreate(
             [

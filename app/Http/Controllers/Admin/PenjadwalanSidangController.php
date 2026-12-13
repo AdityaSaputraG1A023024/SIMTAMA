@@ -9,6 +9,7 @@ use App\Models\JadwalPemberitahuan;
 use App\Models\JadwalPendaftaranLog;
 use App\Models\Mahasiswa;
 use App\Models\UsulanSkripsi;
+use App\Services\JadwalConflictService;
 use App\Services\PenilaianTahapService;
 use App\Support\ActiveThesis;
 use Carbon\Carbon;
@@ -19,9 +20,10 @@ use Illuminate\View\View;
 
 class PenjadwalanSidangController extends Controller
 {
-    public function __construct(private readonly PenilaianTahapService $penilaianTahapService)
-    {
-    }
+    public function __construct(
+        private readonly PenilaianTahapService $penilaianTahapService,
+        private readonly JadwalConflictService $jadwalConflictService,
+    ) {}
 
     public function index(Request $request): View
     {
@@ -192,6 +194,11 @@ class PenjadwalanSidangController extends Controller
 
         $usulan = $mahasiswa->latestApprovedUsulanWithTeam();
         $nextStatus = $validated['status'];
+
+        $this->jadwalConflictService->assertScheduleTimeIsComplete($nextStatus, $validated['tanggal'] ?? null, $validated['jam_mulai'] ?? null, $validated['jam_selesai'] ?? null);
+        if ($nextStatus !== JadwalPendaftaran::STATUS_CANCELLED && $usulan && filled($validated['tanggal'] ?? null) && filled($validated['jam_mulai'] ?? null) && filled($validated['jam_selesai'] ?? null)) {
+            $this->jadwalConflictService->assertNoConflict($jadwal, $usulan, $validated['tanggal'], $validated['jam_mulai'], $validated['jam_selesai']);
+        }
 
         if (!$jadwal->exists) {
             $jadwal = $this->createJadwalAttempt($mahasiswa, $jadwal->attempt_ke ?? 1);

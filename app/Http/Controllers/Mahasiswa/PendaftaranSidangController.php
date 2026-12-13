@@ -3,16 +3,15 @@
 namespace App\Http\Controllers\Mahasiswa;
 
 use App\Http\Controllers\Controller;
-use App\Models\BerkasMahasiswa;
 use App\Models\JadwalPendaftaran;
 use App\Models\Periode;
 use App\Models\PersyaratanBerkas;
 use App\Services\BerkasRequirementService;
+use App\Services\BerkasUploadService;
 use App\Services\PenilaianTahapService;
 use App\Support\ActiveThesis;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
 
 class PendaftaranSidangController extends Controller
@@ -20,6 +19,7 @@ class PendaftaranSidangController extends Controller
     public function __construct(
         private readonly PenilaianTahapService $penilaianTahapService,
         private readonly BerkasRequirementService $berkasRequirementService,
+        private readonly BerkasUploadService $berkasUploadService,
     ) {
     }
 
@@ -106,50 +106,10 @@ class PendaftaranSidangController extends Controller
 
         $validated = $request->validate($rules);
 
-        foreach ($stageData['requirements'] as $requirement) {
-            $currentItem = $stageData['items']->get($requirement->id);
-            if ($currentItem && $currentItem->status !== 'rejected') {
-                continue;
-            }
-
-            $file = $validated[$requirement->kode];
-            $path = $file->store($this->berkasRequirementService->uploadDirectory(PersyaratanBerkas::TAHAP_SIDANG)."/{$mahasiswa->id}", 'public');
-            $existing = $this->berkasRequirementService->matchExistingUpload($usulan, $requirement);
-
-            if ($existing && $existing->file_path) {
-                Storage::disk('public')->delete($existing->file_path);
-            }
-
-            if ($existing) {
-                $existing->update([
-                    'persyaratan_berkas_id' => $requirement->id,
-                    'nama_berkas' => $requirement->nama,
-                    'file_path' => $path,
-                    'file_name' => $file->getClientOriginalName(),
-                    'file_size' => $file->getSize(),
-                    'status' => 'pending',
-                    'catatan_admin' => null,
-                    'uploaded_at' => now(),
-                    'validated_at' => null,
-                ]);
-                continue;
-            }
-
-            BerkasMahasiswa::create([
-                'mahasiswa_id' => $mahasiswa->id,
-                'usulan_skripsi_id' => $usulan->id,
-                'jenis_berkas' => PersyaratanBerkas::TAHAP_SIDANG,
-                'persyaratan_berkas_id' => $requirement->id,
-                'nama_berkas' => $requirement->nama,
-                'file_path' => $path,
-                'file_name' => $file->getClientOriginalName(),
-                'file_size' => $file->getSize(),
-                'status' => 'pending',
-                'catatan_admin' => null,
-                'uploaded_at' => now(),
-                'validated_at' => null,
-            ]);
-        }
+        $this->berkasUploadService->storeStageUploads(
+            $mahasiswa, $usulan, PersyaratanBerkas::TAHAP_SIDANG,
+            $stageData['requirements'], $stageData['items'], $validated,
+        );
 
         return redirect()
             ->route('mahasiswa.pendaftaran.sidang.status')

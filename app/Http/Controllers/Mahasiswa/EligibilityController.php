@@ -37,26 +37,25 @@ class EligibilityController extends Controller
     public function store(StoreEligibilityRequest $request): RedirectResponse
     {
         $mahasiswa = Auth::user()->mahasiswa;
+        if ($mahasiswa->eligible_checked_at && !$mahasiswa->eligibility_verified_at) {
+            return redirect()->route('mahasiswa.eligibility.index')
+                ->with('info', 'Pernyataan eligibility Anda masih menunggu verifikasi admin.');
+        }
         $validated = $request->validated();
 
-        $isEligible = collect(self::QUESTIONS)
-            ->every(fn (string $field) => ($validated[$field] ?? null) === 'ya');
-
         $mahasiswa->update([
-            'is_eligible_ta' => $isEligible,
+            'is_eligible_ta' => false,
             'eligible_checked_at' => now(),
+            'eligibility_answers' => collect(self::QUESTIONS)
+                ->mapWithKeys(fn (string $field) => [$field => $validated[$field]])
+                ->all(),
+            'eligibility_verified_at' => null,
+            'eligibility_verified_by' => null,
         ]);
 
-        if (! $isEligible) {
-            return redirect()
-                ->route('mahasiswa.eligibility.index')
-                ->withInput()
-                ->with('error', 'Anda belum memenuhi syarat untuk mengambil Tugas Akhir');
-        }
-
         return redirect()
-            ->route('mahasiswa.jalur.pilih')
-            ->with('success', 'Kelayakan Anda telah dikonfirmasi. Silakan pilih jalur Tugas Akhir.');
+            ->route('mahasiswa.eligibility.index')
+            ->with('success', 'Pernyataan kelayakan berhasil dikirim dan menunggu verifikasi admin.');
     }
 
     private function questions(): array

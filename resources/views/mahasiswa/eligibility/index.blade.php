@@ -14,7 +14,7 @@
                     <p class="text-xs font-semibold uppercase tracking-[0.24em] text-slate-500">Tahap 1 dari 2</p>
                     <h2 class="mt-1 text-2xl font-semibold text-slate-900">Cek Kelayakan Tugas Akhir</h2>
                     <p class="mt-2 text-sm leading-6 text-slate-600">
-                        Jawab semua pertanyaan berikut. Anda bisa lanjut ke pemilihan jalur hanya jika seluruh jawaban adalah <strong>Ya</strong>.
+                        Isi pernyataan berikut. Admin akan memeriksa data akademik; jalur dapat dipilih setelah eligibility disetujui.
                     </p>
                 </div>
 
@@ -22,12 +22,15 @@
                     <p class="text-xs font-semibold uppercase tracking-wide {{ $mahasiswa->eligible_checked_at ? ($mahasiswa->is_eligible_ta ? 'text-emerald-700' : 'text-amber-700') : 'text-slate-500' }}">
                         Status terakhir
                     </p>
-                    @if ($mahasiswa->eligible_checked_at)
+                    @if ($mahasiswa->eligible_checked_at && !$mahasiswa->eligibility_verified_at)
+                        <p class="mt-1 font-semibold">Menunggu verifikasi admin</p>
+                        <p class="mt-1 text-xs">Dikirim {{ $mahasiswa->eligible_checked_at->locale('id')->translatedFormat('d F Y, H:i') }} WIB</p>
+                    @elseif ($mahasiswa->eligible_checked_at)
                         <p class="mt-1 font-semibold">
                             {{ $mahasiswa->is_eligible_ta ? 'Memenuhi syarat' : 'Belum memenuhi syarat' }}
                         </p>
                         <p class="mt-1 text-xs">
-                            Dicek {{ $mahasiswa->eligible_checked_at->locale('id')->translatedFormat('d F Y, H:i') }} WIB
+                            Diverifikasi {{ $mahasiswa->eligibility_verified_at->locale('id')->translatedFormat('d F Y, H:i') }} WIB
                         </p>
                     @else
                         <p class="mt-1 font-semibold">Belum pernah dicek</p>
@@ -48,6 +51,7 @@
             </section>
         @endif
 
+        @if (!$mahasiswa->eligible_checked_at || $mahasiswa->eligibility_verified_at)
         <section class="overflow-hidden rounded-xl border border-slate-200 bg-white">
             <form action="{{ route('mahasiswa.eligibility.store') }}" method="POST">
                 @csrf
@@ -119,5 +123,10 @@
                 </div>
             </form>
         </section>
+        @else
+            <section class="rounded-xl border border-amber-200 bg-amber-50 p-5 text-sm text-amber-900">
+                Pernyataan Anda sedang menunggu verifikasi admin. Anda belum dapat mengirim ulang atau memilih jalur sampai pemeriksaan selesai.
+            </section>
+        @endif
     </div>
 @endsection

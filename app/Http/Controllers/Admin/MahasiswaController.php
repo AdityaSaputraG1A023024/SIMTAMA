@@ -68,6 +68,30 @@ class MahasiswaController extends Controller
         ]);
     }
 
+    public function verifyEligibility(Request $request, Mahasiswa $mahasiswa)
+    {
+        $validated = $request->validate([
+            'is_eligible_ta' => ['required', 'boolean'],
+        ]);
+
+        abort_unless($mahasiswa->eligible_checked_at && is_array($mahasiswa->eligibility_answers), 422, 'Mahasiswa belum mengirim pernyataan eligibility.');
+
+        $approved = (bool) $validated['is_eligible_ta'];
+        if ($approved && collect($mahasiswa->eligibility_answers)->contains(fn ($answer) => $answer !== 'ya')) {
+            return back()->withErrors(['is_eligible_ta' => 'Eligibility tidak dapat disetujui karena ada jawaban yang menyatakan syarat belum terpenuhi.']);
+        }
+
+        $mahasiswa->update([
+            'is_eligible_ta' => $approved,
+            'eligibility_verified_at' => now(),
+            'eligibility_verified_by' => $request->user()->id,
+        ]);
+
+        return back()->with('success', $approved
+            ? 'Eligibility mahasiswa telah diverifikasi dan disetujui.'
+            : 'Eligibility mahasiswa telah diverifikasi dan ditolak.');
+    }
+
     public function create()
     {
         return view('admin.mahasiswa.create', [

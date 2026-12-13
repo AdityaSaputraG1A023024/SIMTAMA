@@ -141,6 +141,10 @@
         @apply overflow-x-auto;
     }
 
+    .responsive-data-table-scroll {
+        @apply max-w-full overflow-x-auto;
+    }
+
     .data-table {
         @apply min-w-full divide-y divide-slate-200;
     }
@@ -277,5 +281,108 @@
         .mobile-stack-actions > * {
             @apply w-full justify-center;
         }
+    }
+}
+
+@media (max-width: 767px) {
+    [data-responsive-tables] .responsive-data-table {
+        display: block;
+        width: 100%;
+        min-width: 0 !important;
+        border-collapse: separate;
+    }
+
+    [data-responsive-tables] .responsive-data-table thead {
+        display: none;
+    }
+
+    [data-responsive-tables] .responsive-data-table tbody {
+        display: grid;
+        gap: 0.75rem;
+        background: transparent;
+    }
+
+    [data-responsive-tables] .responsive-data-table tbody tr {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        overflow: hidden;
+        border: 1px solid rgb(226 232 240);
+        border-radius: 0.75rem;
+        background: white;
+        box-shadow: 0 1px 2px rgb(15 23 42 / 0.05);
+    }
+
+    [data-responsive-tables] .responsive-data-table tbody td {
+        min-width: 0;
+        display: grid;
+        grid-template-columns: minmax(5.5rem, 38%) minmax(0, 1fr);
+        align-items: flex-start;
+        gap: 0.75rem;
+        border: 0;
+        padding: 0.65rem 0.75rem;
+        text-align: left !important;
+        white-space: normal;
+        overflow-wrap: anywhere;
+    }
+
+    [data-responsive-tables] .responsive-data-table tbody td + td {
+        border-top: 0;
+    }
+
+    [data-responsive-tables] .responsive-data-table tbody td[data-card-position="primary"] {
+        grid-column: 1;
+        grid-row: 1;
+        align-items: center;
+        padding-bottom: 0.5rem;
+    }
+
+    [data-responsive-tables] .responsive-data-table[data-mobile-actions="true"] tbody td[data-card-position="primary"] {
+        grid-column: 1;
+    }
+
+    [data-responsive-tables] .responsive-data-table tbody td[data-card-position="actions"] {
+        grid-column: 2;
+        grid-row: 1;
+        display: flex;
+        align-items: center;
+        justify-content: flex-end;
+        padding: 0.5rem 0.75rem 0.5rem 0;
+    }
+
+    [data-responsive-tables] .responsive-data-table tbody td[data-card-position="field"] {
+        grid-column: 1 / -1;
+        border-top: 1px solid rgb(241 245 249);
+    }
+
+    [data-responsive-tables] .responsive-data-table tbody td::before {
+        content: attr(data-label);
+        color: rgb(100 116 139);
+        font-size: 0.68rem;
+        font-weight: 700;
+        letter-spacing: 0.04em;
+        line-height: 1.25rem;
+        text-align: left;
+        text-transform: uppercase;
+    }
+
+    [data-responsive-tables] .responsive-data-table tbody td[data-responsive-span="true"] {
+        display: block;
+        grid-column: 1 / -1;
+        text-align: center !important;
+    }
+
+    [data-responsive-tables] .responsive-data-table tbody td[data-responsive-span="true"]::before {
+        content: none;
+    }
+
+    [data-responsive-tables] .responsive-data-table tbody td[data-card-position="actions"] > .flex {
+        max-width: none;
+        flex-wrap: wrap;
+        justify-content: flex-end;
+        gap: 0.5rem;
+    }
+
+    [data-responsive-tables] .responsive-data-table[data-mobile-actions="false"] tbody td[data-card-position="primary"] {
+        grid-column: 1 / -1;
     }
 }
