@@ -5,10 +5,17 @@ namespace App\Services;
 use App\Models\JadwalPendaftaran;
 use App\Models\UsulanSkripsi;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Validation\ValidationException;
 
 class JadwalConflictService
 {
+    /** Serialize schedule checks and writes so two concurrent requests cannot reserve the same lecturer slot. */
+    public function withSchedulingLock(callable $callback): mixed
+    {
+        return Cache::lock('jadwal-pendaftaran:scheduling', 60)->block(10, $callback);
+    }
+
     private const DOSEN_FIELDS = [
         'pembimbing_utama_id',
         'pembimbing_pendamping_id',
