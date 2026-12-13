@@ -12,7 +12,7 @@
         'sempro' => 'Sempro',
         'semhas' => 'Semhas',
         'sidang' => 'Sidang',
-        'evaluasi_publikasi' => 'Evaluasi Publikasi',
+        'evaluasi_publikasi' => 'Sidang Publikasi',
     ];
 @endphp
 
@@ -63,18 +63,14 @@
                                 $myAssignment = $jadwal->penilaianTahap->firstWhere('dosen_id', auth()->id());
                                 $isUtama = $myAssignment?->peran === \App\Models\PenilaianTahap::ROLE_PENGUJI_1;
                                 $peranLabel = $myAssignment?->peranLabel() ?? '-';
-                                $currentAttempt = $jadwal->jenis === 'sidang'
-                                    ? $service->attemptNumberForJadwal($jadwal)
-                                    : $service->currentAttempt($jadwal->usulanSkripsi, $jadwal->jenis);
-                                $canOpenResult = $jadwal->jenis === 'semhas'
-                                    ? $hasil !== null
-                                    : $isUtama;
+                                $currentAttempt = $jadwal->attempt_ke;
+                                $canOpenResult = $isUtama || ($jadwal->jenis === 'semhas' && $hasil);
                             @endphp
                             <tr class="align-top hover:bg-slate-50">
                                 <td class="px-4 py-3 text-sm text-slate-700">{{ $index + 1 }}</td>
                                 <td class="px-4 py-3 text-sm text-slate-700">
                                     {{ $jadwal->tanggal?->locale('id')->translatedFormat('d M Y') ?? 'Belum dijadwalkan' }}
-                                    @if(in_array($jadwal->jenis, ['sidang', 'evaluasi_publikasi'], true) && $currentAttempt)
+                                    @if($currentAttempt)
                                         <p class="mt-1 text-xs text-slate-500">
                                             Percobaan ke-{{ $currentAttempt }}
                                         </p>
@@ -100,9 +96,9 @@
                                             };
                                         @endphp
                                         <span class="inline-flex items-center rounded-full px-2.5 py-1 text-xs font-semibold uppercase tracking-wide ring-1 ring-inset {{ $hasilBadgeClass }}">
-                                            {{ strtoupper($hasil->status) }}
+                                            {{ $hasil->keputusanLabel() }}
                                         </span>
-                                        @if(in_array($hasil->tahap, ['sidang', 'evaluasi_publikasi'], true) && $hasil->percobaan_ke)
+                                        @if($hasil->percobaan_ke)
                                             <p class="mt-1 text-xs text-slate-500">Percobaan ke-{{ $hasil->percobaan_ke }}</p>
                                         @endif
                                     @else
@@ -118,7 +114,7 @@
                                         </a>
                                         @if($canOpenResult)
                                             <a href="{{ route('dosen.hasil-tahap.show', ['tahap' => $jadwal->jenis, 'usulan' => $jadwal->usulanSkripsi, 'jadwal' => $jadwal->id]) }}" class="rounded-lg bg-sky-600 px-3 py-2 font-semibold text-white hover:bg-sky-700">
-                                                {{ $jadwal->jenis === 'semhas' ? 'Lihat Hasil' : 'Finalisasi' }}
+                                                {{ $hasil ? 'Lihat Hasil' : 'Finalisasi' }}
                                             </a>
                                         @endif
                                     </div>

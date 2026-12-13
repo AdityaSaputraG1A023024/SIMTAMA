@@ -31,9 +31,9 @@ class HasilTahapController extends Controller
             'tahap' => $tahap,
             'penilaianList' => $penilaian,
             'hasil' => $this->service->resultForJadwal($jadwal),
-            'currentAttempt' => $tahap === 'sidang'
-                ? $this->service->attemptNumberForJadwal($jadwal)
-                : $this->service->currentAttempt($usulan, $tahap),
+            'currentAttempt' => $jadwal->attempt_ke,
+            'isPengujiUtama' => (int) $usulan->penguji_1_id === $request->user()->id,
+            'pilihanKeputusan' => PenilaianTahapService::pilihanKeputusan($tahap),
             'hasConflict' => $this->service->hasConflict($penilaian, $tahap),
             'stageLabel' => $this->service->stageLabel($tahap),
         ]);
@@ -42,7 +42,6 @@ class HasilTahapController extends Controller
     public function store(Request $request, string $tahap, UsulanSkripsi $usulan): RedirectResponse
     {
         $usulan->assertActive();
-        abort_if($tahap === 'semhas', 403, 'Semhas diselesaikan otomatis setelah semua evaluator mengirim catatan.');
         $this->authorizeStageAccess($request->user()->id, $usulan, $tahap);
         $jadwalId = $this->requestedJadwalId($request);
         $jadwal = $this->service->getAccessibleJadwal($usulan, $tahap, $request->user(), $jadwalId);

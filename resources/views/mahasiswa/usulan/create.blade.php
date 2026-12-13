@@ -180,9 +180,7 @@
                     </p>
 
                     <p class="text-xs text-gray-500 mt-1">
-                        {{ $periode->tanggal_mulai?->translatedFormat('d M Y') ?? '-' }}
-                        -
-                        {{ $periode->tanggal_selesai?->translatedFormat('d M Y') ?? '-' }}
+                        {{ $periode->rentangLabel() }}
                     </p>
                 @else
                     <p class="text-sm text-gray-400 mt-2">Belum tersedia</p>

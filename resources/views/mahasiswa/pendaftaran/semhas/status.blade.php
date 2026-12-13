@@ -38,6 +38,8 @@
             </div>
         @endif
 
+        @include('mahasiswa.pendaftaran.partials.hasil-terakhir', ['hasil' => $hasilTerakhir])
+
         <div class="grid gap-4 md:grid-cols-3">
             <div class="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
                 <p class="text-xs font-semibold uppercase tracking-wide text-gray-500">Status Pendaftaran</p>
@@ -65,11 +67,7 @@
             <div class="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
                 <p class="text-xs font-semibold uppercase tracking-wide text-gray-500">Periode Semhas</p>
                 <p class="mt-2 text-sm text-gray-700">
-                    @if($periode && $periode->tanggal_mulai && $periode->tanggal_selesai)
-                        {{ $periode->tanggal_mulai->translatedFormat('d M Y') }} - {{ $periode->tanggal_selesai->translatedFormat('d M Y') }}
-                    @else
-                        Belum diatur
-                    @endif
+                    {{ $periode?->rentangLabel() ?? 'Belum diatur' }}
                 </p>
                 <p class="mt-1 text-sm text-gray-600">
                     {{ ($periode && $periode->isCurrentlyOpen()) ? 'Sedang dibuka' : 'Belum dibuka' }}
@@ -110,7 +108,7 @@
                                         @elseif(($item?->status) === 'rejected') bg-red-100 text-red-700 ring-red-200
                                         @elseif(($item?->status) === 'pending') bg-amber-100 text-amber-700 ring-amber-200
                                         @else bg-gray-100 text-gray-700 ring-gray-200 @endif">
-                                        {{ $item?->status ?? 'belum ada' }}
+                                        {{ $item?->status ?? ($requirement->wajib ? 'belum ada' : 'opsional') }}
                                     </span>
                                 </td>
                                 <td class="px-4 py-3 text-sm text-gray-700">{{ $item?->catatan_admin ?? '-' }}</td>

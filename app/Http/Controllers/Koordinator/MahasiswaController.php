@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\JadwalPendaftaran;
 use App\Models\KBK;
 use App\Models\Mahasiswa;
+use App\Services\ProgresSkripsiService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
@@ -13,6 +14,8 @@ use Illuminate\View\View;
 
 class MahasiswaController extends Controller
 {
+    public function __construct(private readonly ProgresSkripsiService $progres) {}
+
     public function index(Request $request): View
     {
         $jalurFilter = $this->resolveJalurFilter($request->string('jalur')->toString());
@@ -21,15 +24,7 @@ class MahasiswaController extends Controller
 
         $query = Mahasiswa::query()
             ->with(['user', 'dosenPA'])
-            ->withCount([
-                'usulanSkripsi as usulan_total_count' => fn ($builder) => $builder->where('is_active', true),
-                'usulanSkripsi as usulan_approved_count' => fn ($builder) => $builder->where('is_active', true)->where('status', 'approved'),
-                'bimbingan as bimbingan_total_count' => fn ($builder) => $builder->whereHas('usulanSkripsi', fn ($usulanQuery) => $usulanQuery->where('is_active', true)),
-                'berkas as sempro_total_count' => fn ($builder) => $builder->where('jenis_berkas', 'sempro')->whereHas('usulanSkripsi', fn ($usulanQuery) => $usulanQuery->where('is_active', true)),
-                'berkas as semhas_total_count' => fn ($builder) => $builder->where('jenis_berkas', 'semhas')->whereHas('usulanSkripsi', fn ($usulanQuery) => $usulanQuery->where('is_active', true)),
-                'berkas as sidang_total_count' => fn ($builder) => $builder->where('jenis_berkas', 'sidang')->whereHas('usulanSkripsi', fn ($usulanQuery) => $usulanQuery->where('is_active', true)),
-                'berkas as evaluasi_total_count' => fn ($builder) => $builder->where('jenis_berkas', 'evaluasi_publikasi')->whereHas('usulanSkripsi', fn ($usulanQuery) => $usulanQuery->where('is_active', true)),
-            ]);
+            ->withCount($this->hitunganProgres());
 
         $search = trim($request->string('search')->toString());
 
@@ -88,7 +83,8 @@ class MahasiswaController extends Controller
                 'sempro' => 'Seminar Proposal',
                 'semhas' => 'Seminar Hasil',
                 'sidang' => 'Sidang Skripsi',
-                'evaluasi_publikasi' => 'Evaluasi Publikasi',
+                'evaluasi_publikasi' => 'Sidang Publikasi',
+                'selesai' => 'Selesai',
             ],
             'perPageOptions' => [10, 25, 50],
         ]);
@@ -128,6 +124,8 @@ class MahasiswaController extends Controller
                 ->latest('id'),
         ]);
 
+        $mahasiswa->loadCount($this->hitunganProgres());
+
         $berkasByJenis = $mahasiswa->berkas->groupBy('jenis_berkas');
         $jadwalByJenis = JadwalPendaftaran::query()
             ->whereHas('usulanSkripsi', fn ($query) => $query->where('mahasiswa_id', $mahasiswa->id)->where('is_active', true))
@@ -140,7 +138,7 @@ class MahasiswaController extends Controller
             'sempro' => 'Seminar Proposal',
             'semhas' => 'Seminar Hasil',
             'sidang' => 'Sidang Skripsi',
-            'evaluasi_publikasi' => 'Evaluasi Publikasi',
+            'evaluasi_publikasi' => 'Sidang Publikasi',
         ])->map(function (string $label, string $jenis) use ($berkasByJenis, $jadwalByJenis) {
             $summary = $this->buildBerkasSummary($berkasByJenis->get($jenis, collect()), $label);
             $summary['jenis'] = $jenis;
@@ -157,6 +155,9 @@ class MahasiswaController extends Controller
             'progressStage' => $progressStage,
             'latestUsulan' => $latestUsulan,
             'progressItems' => $progressItems,
+            'progres' => $this->progres->tahap($mahasiswa, $latestUsulan),
+            'kompre' => $this->progres->kompre($mahasiswa),
+            'administrasiAkhir' => $this->progres->administrasiAkhir($latestUsulan),
             'summary' => [
                 'usulan_total' => $mahasiswa->usulanSkripsi->count(),
                 'bimbingan_total' => $mahasiswa->bimbingan->count(),
@@ -167,10 +168,26 @@ class MahasiswaController extends Controller
         ]);
     }
 
+    /** Hitungan yang dibaca determineProgressStage(). */
+    private function hitunganProgres(): array
+    {
+        return [
+            'usulanSkripsi as usulan_total_count' => fn ($builder) => $builder->where('is_active', true),
+            'usulanSkripsi as usulan_selesai_count' => fn ($builder) => $builder->where('is_active', true)->whereNotNull('selesai_at'),
+            'usulanSkripsi as usulan_approved_count' => fn ($builder) => $builder->where('is_active', true)->where('status', 'approved'),
+            'bimbingan as bimbingan_total_count' => fn ($builder) => $builder->whereHas('usulanSkripsi', fn ($usulanQuery) => $usulanQuery->where('is_active', true)),
+            'berkas as sempro_total_count' => fn ($builder) => $builder->where('jenis_berkas', 'sempro')->whereHas('usulanSkripsi', fn ($usulanQuery) => $usulanQuery->where('is_active', true)),
+            'berkas as semhas_total_count' => fn ($builder) => $builder->where('jenis_berkas', 'semhas')->whereHas('usulanSkripsi', fn ($usulanQuery) => $usulanQuery->where('is_active', true)),
+            'berkas as sidang_total_count' => fn ($builder) => $builder->where('jenis_berkas', 'sidang')->whereHas('usulanSkripsi', fn ($usulanQuery) => $usulanQuery->where('is_active', true)),
+            'berkas as evaluasi_total_count' => fn ($builder) => $builder->where('jenis_berkas', 'evaluasi_publikasi')->whereHas('usulanSkripsi', fn ($usulanQuery) => $usulanQuery->where('is_active', true)),
+        ];
+    }
+
     private function determineProgressStage(Mahasiswa $mahasiswa): array
     {
         $stageMap = [
-            'evaluasi_publikasi' => ['label' => 'Evaluasi Publikasi', 'tone' => 'blue'],
+            'selesai' => ['label' => 'Selesai', 'tone' => 'green'],
+            'evaluasi_publikasi' => ['label' => 'Sidang Publikasi', 'tone' => 'blue'],
             'sidang' => ['label' => 'Sidang Skripsi', 'tone' => 'rose'],
             'semhas' => ['label' => 'Seminar Hasil', 'tone' => 'emerald'],
             'sempro' => ['label' => 'Seminar Proposal', 'tone' => 'amber'],
@@ -180,6 +197,7 @@ class MahasiswaController extends Controller
         ];
 
         $key = match (true) {
+            ($mahasiswa->usulan_selesai_count ?? 0) > 0 => 'selesai',
             ($mahasiswa->evaluasi_total_count ?? 0) > 0 => 'evaluasi_publikasi',
             ($mahasiswa->sidang_total_count ?? 0) > 0 => 'sidang',
             ($mahasiswa->semhas_total_count ?? 0) > 0 => 'semhas',
@@ -241,23 +259,58 @@ class MahasiswaController extends Controller
 
     private function resolveProgressFilter(string $progress): string
     {
-        return in_array($progress, ['all', 'belum_mulai', 'usulan', 'bimbingan', 'sempro', 'semhas', 'sidang', 'evaluasi_publikasi'], true)
+        return in_array($progress, ['all', 'belum_mulai', 'usulan', 'bimbingan', 'sempro', 'semhas', 'sidang', 'evaluasi_publikasi', 'selesai'], true)
             ? $progress
             : 'all';
     }
 
     private function applyProgressFilter(Builder $query, string $progressFilter): void
     {
-        match ($progressFilter) {
-            'usulan' => $query->havingRaw('usulan_total_count > 0 AND usulan_approved_count = 0 AND bimbingan_total_count = 0 AND sempro_total_count = 0 AND semhas_total_count = 0 AND sidang_total_count = 0 AND evaluasi_total_count = 0'),
-            'bimbingan' => $query->havingRaw('(bimbingan_total_count > 0 OR usulan_approved_count > 0) AND sempro_total_count = 0 AND semhas_total_count = 0 AND sidang_total_count = 0 AND evaluasi_total_count = 0'),
-            'sempro' => $query->havingRaw('sempro_total_count > 0 AND semhas_total_count = 0 AND sidang_total_count = 0 AND evaluasi_total_count = 0'),
-            'semhas' => $query->havingRaw('semhas_total_count > 0 AND sidang_total_count = 0 AND evaluasi_total_count = 0'),
-            'sidang' => $query->havingRaw('sidang_total_count > 0 AND evaluasi_total_count = 0'),
-            'evaluasi_publikasi' => $query->havingRaw('evaluasi_total_count > 0'),
-            'belum_mulai' => $query->havingRaw('usulan_total_count = 0 AND bimbingan_total_count = 0 AND sempro_total_count = 0 AND semhas_total_count = 0 AND sidang_total_count = 0 AND evaluasi_total_count = 0'),
-            default => null,
-        };
+        if ($progressFilter === 'all') {
+            return;
+        }
+
+        $aktif = fn (Builder $usulanQuery) => $usulanQuery->where('is_active', true);
+        $selesai = fn (Builder $usulanQuery) => $usulanQuery->where('is_active', true)->whereNotNull('selesai_at');
+
+        if ($progressFilter === 'selesai') {
+            $query->whereHas('usulanSkripsi', $selesai);
+
+            return;
+        }
+
+        $query->whereDoesntHave('usulanSkripsi', $selesai);
+
+        $berkas = fn (string $jenis) => fn (Builder $builder) => $builder
+            ->where('jenis_berkas', $jenis)
+            ->whereHas('usulanSkripsi', $aktif);
+
+        // Urutan dari tahap terjauh, sama dengan determineProgressStage().
+        foreach (['evaluasi_publikasi', 'sidang', 'semhas', 'sempro'] as $tahap) {
+            if ($progressFilter === $tahap) {
+                $query->whereHas('berkas', $berkas($tahap));
+
+                return;
+            }
+
+            $query->whereDoesntHave('berkas', $berkas($tahap));
+        }
+
+        $sudahBimbingan = fn (Builder $builder) => $builder
+            ->whereHas('bimbingan', fn (Builder $bimbingan) => $bimbingan->whereHas('usulanSkripsi', $aktif))
+            ->orWhereHas('usulanSkripsi', fn (Builder $usulan) => $usulan->where('is_active', true)->where('status', 'approved'));
+
+        if ($progressFilter === 'bimbingan') {
+            $query->where($sudahBimbingan);
+
+            return;
+        }
+
+        $query->whereNot($sudahBimbingan);
+
+        $progressFilter === 'usulan'
+            ? $query->whereHas('usulanSkripsi', $aktif)
+            : $query->whereDoesntHave('usulanSkripsi', $aktif);
     }
 
     private function resolvePerPage(Request $request): int

@@ -11,7 +11,7 @@
         'sempro' => 'Sempro',
         'semhas' => 'Semhas',
         'sidang' => 'Sidang',
-        'evaluasi_publikasi' => 'Evaluasi Publikasi',
+        'evaluasi_publikasi' => 'Sidang Publikasi',
     ];
 @endphp
 
@@ -43,7 +43,7 @@
                                 <td class="px-4 py-3 text-sm text-gray-700">{{ ($jadwalList->firstItem() ?? 1) + $loop->index }}</td>
                                 <td class="px-4 py-3 text-sm text-gray-700">
                                     {{ $jenisLabels[$jadwal->jenis] ?? $jadwal->jenis }}
-                                    @if(in_array($jadwal->jenis, ['sidang', 'evaluasi_publikasi'], true) && $jadwal->attempt_ke)
+                                    @if($jadwal->attempt_ke)
                                         <p class="mt-1 text-xs text-gray-500">Percobaan ke-{{ $jadwal->attempt_ke }}</p>
                                     @endif
                                 </td>

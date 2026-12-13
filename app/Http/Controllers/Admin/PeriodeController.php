@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Periode;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 
 class PeriodeController extends Controller
 {
@@ -24,6 +25,7 @@ class PeriodeController extends Controller
     {
         $validated = $request->validate([
             'is_open' => 'required|boolean',
+            'otomatis' => ['sometimes', 'boolean', Rule::prohibitedIf($request->boolean('otomatis') && !$periode->bisaOtomatis())],
             'tanggal_mulai' => 'nullable|date',
             'tanggal_selesai' => 'nullable|date|after_or_equal:tanggal_mulai',
             'kuota' => 'nullable|integer|min:1',

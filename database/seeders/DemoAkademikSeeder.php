@@ -4,18 +4,24 @@ namespace Database\Seeders;
 
 use App\Models\BerkasMahasiswa;
 use App\Models\Bimbingan;
+use App\Models\HasilTahap;
 use App\Models\JadwalPemberitahuan;
 use App\Models\JadwalPendaftaran;
+use App\Models\KomprePendaftaran;
 use App\Models\PersyaratanBerkas;
 use App\Models\ReviewUsulanSkripsi;
 use App\Models\UsulanSkripsi;
 use App\Models\User;
+use App\Services\PenilaianTahapService;
+use Database\Seeders\Concerns\MelengkapiPrasyarat;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 
 class DemoAkademikSeeder extends Seeder
 {
+    use MelengkapiPrasyarat;
+
     public function run(): void
     {
         $admin = User::where('role', 'admin')->first();
@@ -35,6 +41,11 @@ class DemoAkademikSeeder extends Seeder
         $ani = $mahasiswaUsers[1]->mahasiswa;
         $citra = $mahasiswaUsers[2]->mahasiswa;
         $dedi = $mahasiswaUsers[3]->mahasiswa;
+
+        $this->pilihJalur($budi, 'reguler');
+        $this->pilihJalur($ani, 'publikasi');
+        $this->pilihJalur($citra, 'reguler');
+        $this->pilihJalur($dedi, 'publikasi');
 
         $approvedUsulan = UsulanSkripsi::updateOrCreate(
             ['mahasiswa_id' => $budi->id],
@@ -116,15 +127,23 @@ class DemoAkademikSeeder extends Seeder
                 'pembimbing_pendamping_id' => $dosen3->id,
                 'penguji_1_id' => $dosen2->id,
                 'penguji_2_id' => $dosen4->id,
-                'submitted_at' => now()->subDays(28),
-                'approved_at' => now()->subDays(21),
-                'team_assigned_at' => now()->subDays(20),
+                'submitted_at' => now()->subMonths(8),
+                'approved_at' => now()->subMonths(7),
+                'team_assigned_at' => now()->subMonths(7),
             ]
         );
 
+        $this->lengkapiDataAkademik($budi);
+        $this->lengkapiBimbingan($approvedUsulan, now()->subDays(1));
         $this->seedBimbingan($approvedUsulan, $budi->id, $dosen1->id, $dosen2->id);
-        $this->seedSemproSemhasAndSidang($approvedUsulan, $budi->id, [$dosen1, $dosen2, $dosen3, $dosen4], $admin);
+        $this->seedSempro($approvedUsulan, $budi->id, [$dosen1, $dosen2, $dosen3, $dosen4], $admin);
         $this->seedEvaluasiPublikasi($ani->id, $admin);
+
+        // Tugas penilaian biasanya dibuat saat admin menyimpan jadwal.
+        JadwalPendaftaran::where('status', JadwalPendaftaran::STATUS_DONE)
+            ->whereIn('mahasiswa_id', [$budi->id, $ani->id])
+            ->get()
+            ->each(fn (JadwalPendaftaran $jadwal) => app(PenilaianTahapService::class)->createAssignmentsFromJadwal($jadwal));
     }
 
     private function seedBimbingan(UsulanSkripsi $usulan, int $mahasiswaId, int $puId, int $ppId): void
@@ -156,7 +175,7 @@ class DemoAkademikSeeder extends Seeder
         );
     }
 
-    private function seedSemproSemhasAndSidang(UsulanSkripsi $usulan, int $mahasiswaId, array $dosenTim, User $admin): void
+    private function seedSempro(UsulanSkripsi $usulan, int $mahasiswaId, array $dosenTim, User $admin): void
     {
         $semproNames = PersyaratanBerkasSeeder::namesForStage('sempro');
 
@@ -214,20 +233,6 @@ class DemoAkademikSeeder extends Seeder
                 ['jenis' => 'new', 'read_at' => null]
             );
         }
-
-        $semhasNames = PersyaratanBerkasSeeder::namesForStage('semhas');
-
-        foreach ($semhasNames as $index => $name) {
-            $filePath = $this->storeDummyPdf("seeders/demo/semhas-{$mahasiswaId}-".($index + 1).".pdf", $name);
-            $this->upsertBerkasDemo($mahasiswaId, $usulan, 'semhas', $name, $filePath, 'approved', now()->subDays(12), now()->subDays(10), 'Siap semhas');
-        }
-
-        $sidangNames = PersyaratanBerkasSeeder::namesForStage('sidang');
-
-        foreach ($sidangNames as $index => $name) {
-            $filePath = $this->storeDummyPdf("seeders/demo/sidang-{$mahasiswaId}-".($index + 1).".pdf", $name);
-            $this->upsertBerkasDemo($mahasiswaId, $usulan, 'sidang', $name, $filePath, 'pending', now()->subDays(2), null, null);
-        }
     }
 
     private function seedEvaluasiPublikasi(int $mahasiswaId, User $admin): void
@@ -237,6 +242,8 @@ class DemoAkademikSeeder extends Seeder
         if (!$usulan) {
             return;
         }
+
+        $this->seedSyaratSidangPublikasi($usulan);
 
         $jadwal = JadwalPendaftaran::updateOrCreate(
             [
@@ -277,22 +284,58 @@ class DemoAkademikSeeder extends Seeder
 
         foreach ($berkasNames as $index => $name) {
             $filePath = $this->storeDummyPdf("seeders/demo/evaluasi-publikasi-{$mahasiswaId}-".($index + 1).".pdf", $name);
-            $status = $index < 10 ? 'approved' : 'pending';
-            $validatedAt = $status === 'approved' ? now()->subDays(6) : null;
-            $catatanAdmin = $status === 'approved' ? 'Valid untuk evaluasi publikasi' : null;
-
             $this->upsertBerkasDemo(
                 $mahasiswaId,
                 $usulan,
                 'evaluasi_publikasi',
                 $name,
                 $filePath,
-                $status,
+                'approved',
                 now()->subDays(7),
-                $validatedAt,
-                $catatanAdmin
+                now()->subDays(6),
+                'Valid untuk sidang publikasi'
             );
         }
+    }
+
+    /** Lulus Sempro 4 bulan lalu, lulus Kompre, dan bimbingan lengkap sesudah Sempro. */
+    private function seedSyaratSidangPublikasi(UsulanSkripsi $usulan): void
+    {
+        $sempro = now()->subMonths(4);
+
+        JadwalPendaftaran::updateOrCreate(
+            ['mahasiswa_id' => $usulan->mahasiswa_id, 'usulan_skripsi_id' => $usulan->id, 'jenis' => 'sempro'],
+            [
+                'status' => JadwalPendaftaran::STATUS_SCHEDULED,
+                'status_penilaian' => JadwalPendaftaran::PENILAIAN_SELESAI,
+                'tanggal' => $sempro->toDateString(),
+                'jam_mulai' => '08:00',
+                'jam_selesai' => '10:00',
+                'ruang' => 'Ruang Seminar 1',
+                'scheduled_at' => $sempro->copy()->subDays(7),
+            ],
+        );
+
+        // Tanpa keputusan revisi, supaya sidang langsung terbuka.
+        HasilTahap::updateOrCreate(
+            ['usulan_skripsi_id' => $usulan->id, 'tahap' => 'sempro', 'percobaan_ke' => 1],
+            ['status' => 'lulus', 'ditentukan_oleh' => $usulan->penguji_1_id, 'catatan' => 'Data contoh.'],
+        );
+
+        $usulan->mahasiswa->kompre()->updateOrCreate(['percobaan' => 1], [
+            'judul' => $usulan->judul,
+            'kbk_id' => $usulan->kbk_id,
+            'file_formulir' => 'seeders/demo/formulir-kompre.pdf',
+            'file_transkrip' => 'seeders/demo/transkrip-kompre.pdf',
+            'status' => KomprePendaftaran::STATUS_SELESAI,
+            'nilai_klaster_1' => 82,
+            'nilai_klaster_2' => 78,
+            'nilai_akhir' => 80,
+            'hasil' => KomprePendaftaran::HASIL_LULUS,
+        ]);
+
+        $this->lengkapiDataAkademik($usulan->mahasiswa);
+        $this->lengkapiBimbingan($usulan, now()->subDays(15));
     }
 
     private function upsertBerkasDemo(

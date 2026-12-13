@@ -21,7 +21,7 @@ class BerkasRequirementService
             PersyaratanBerkas::TAHAP_SEMPRO => 'Sempro',
             PersyaratanBerkas::TAHAP_SEMHAS => 'Semhas',
             PersyaratanBerkas::TAHAP_SIDANG => 'Sidang',
-            PersyaratanBerkas::TAHAP_EVALUASI_PUBLIKASI => 'Evaluasi Publikasi',
+            PersyaratanBerkas::TAHAP_EVALUASI_PUBLIKASI => 'Sidang Publikasi',
         ];
     }
 
@@ -43,23 +43,20 @@ class BerkasRequirementService
             ->groupBy('tahap');
     }
 
-    public function requirementsForStage(string $tahap, bool $includeInactive = false): Collection
+    public function requirementsForStage(string $tahap, ?string $jalur = null): Collection
     {
-        $query = PersyaratanBerkas::query()
+        return PersyaratanBerkas::query()
             ->tahap($tahap)
+            ->untukJalur($jalur)
+            ->active()
             ->orderBy('urutan')
-            ->orderBy('id');
-
-        if (!$includeInactive) {
-            $query->active();
-        }
-
-        return $query->get();
+            ->orderBy('id')
+            ->get();
     }
 
     public function resolveStageData(?UsulanSkripsi $usulan, string $tahap): array
     {
-        $requirements = $this->requirementsForStage($tahap, false);
+        $requirements = $this->requirementsForStage($tahap, $usulan?->jalur);
 
         if (!$usulan) {
             return [
@@ -101,7 +98,7 @@ class BerkasRequirementService
             ->values();
 
         $presentItems = $items->filter();
-        $missing = $requirements->filter(fn (PersyaratanBerkas $requirement) => !$items->get($requirement->id));
+        $missing = $requirements->filter(fn (PersyaratanBerkas $requirement) => $requirement->wajib && !$items->get($requirement->id));
         $rejected = $presentItems->filter(fn (BerkasMahasiswa $item) => $item->status === self::STATUS_REJECTED);
         $hasPending = $presentItems->contains(fn (BerkasMahasiswa $item) => $item->status === self::STATUS_PENDING);
 
@@ -135,11 +132,29 @@ class BerkasRequirementService
             return self::STATUS_PENDING;
         }
 
-        if ($presentItems->count() !== $requirements->count()) {
+        if ($requirements->contains(fn (PersyaratanBerkas $requirement) => $requirement->wajib && !$items->get($requirement->id))) {
             return self::STATUS_NONE;
         }
 
         return self::STATUS_APPROVED;
+    }
+
+    /**
+     * Aturan validasi form unggah: hanya berkas yang belum ada atau ditolak yang boleh dikirim.
+     *
+     * @return array<string, array<int, string>>
+     */
+    public function uploadRules(array $stageData): array
+    {
+        return $stageData['requirements']->mapWithKeys(function (PersyaratanBerkas $requirement) use ($stageData) {
+            $item = $stageData['items']->get($requirement->id);
+
+            if ($item && $item->status !== self::STATUS_REJECTED) {
+                return [$requirement->kode => ['prohibited']];
+            }
+
+            return [$requirement->kode => [$item || $requirement->wajib ? 'required' : 'nullable', 'file', 'mimes:pdf', 'max:10240']];
+        })->all();
     }
 
     public function stageIsFullyApproved(?UsulanSkripsi $usulan, string $tahap): bool

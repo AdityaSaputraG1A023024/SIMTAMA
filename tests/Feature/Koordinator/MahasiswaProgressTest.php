@@ -199,9 +199,9 @@ class MahasiswaProgressTest extends TestCase
 
         $response->assertOk();
         $response->assertSee('Sempro');
-        $response->assertSee('Evaluasi Publikasi');
+        $response->assertSee('Sidang Publikasi');
         $response->assertDontSee('Semhas');
-        $response->assertDontSee('Sidang');
+        $this->assertDoesNotMatchRegularExpression('/>\s*Sidang\s*</', $response->getContent());
         $response->assertSee('Kembali ke Data Akademik');
     }
 }

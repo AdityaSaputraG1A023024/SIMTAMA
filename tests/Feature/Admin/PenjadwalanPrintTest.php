@@ -48,7 +48,7 @@ class PenjadwalanPrintTest extends TestCase
         $previewResponse->assertOk();
         $previewResponse->assertSee('Sempro + Semhas');
         $previewResponse->assertSee('1 baris akan masuk ke template seminar dengan kolom Seminar.');
-        $previewResponse->assertDontSee('Sidang + Evaluasi Publikasi');
+        $previewResponse->assertDontSee('Sidang Reguler + Sidang Publikasi');
 
         $response = $this->actingAs($admin)->post(route('admin.penjadwalan.print.generate'), [
             'jenis' => 'sempro',

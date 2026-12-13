@@ -216,6 +216,10 @@ class UsulanReviewController extends Controller
     public function finalizeApproval(Request $request, UsulanSkripsi $usulan): RedirectResponse
     {
         $validated = $this->validateTeamRequest($request);
+        $request->validate(
+            ['kesesuaian' => ['accepted']],
+            ['kesesuaian.accepted' => 'Konfirmasi kesesuaian judul dengan KBK dan visi-misi program studi terlebih dahulu.'],
+        );
 
         UsulanReviewWorkflow::finalizeApproval(
             $usulan,

@@ -25,8 +25,8 @@ class MonitoringTahapController extends Controller
                 'mahasiswa.user',
                 'usulanSkripsi.penguji1',
                 'usulanSkripsi.penguji2',
-                'usulanSkripsi.penilaianTahap.dosen',
-                'usulanSkripsi.hasilTahap.penentu',
+                'penilaianTahap',
+                'pelaksanaan',
             ])
             ->whereIn('jenis', PenilaianTahapService::TAHAP_OPTIONS)
             ->whereNotNull('usulan_skripsi_id')
@@ -65,10 +65,7 @@ class MonitoringTahapController extends Controller
             'penentu',
         ]);
 
-        $penilaianList = $hasilTahap->usulanSkripsi?->penilaianTahap
-            ?->where('tahap', $hasilTahap->tahap)
-            ->sortBy('peran')
-            ->values() ?? collect();
+        $penilaianList = $hasilTahap->jadwal()?->penilaianTahap->sortBy('peran')->values() ?? collect();
 
         return view('admin.monitoring-tahap.show', [
             'hasilTahap' => $hasilTahap,

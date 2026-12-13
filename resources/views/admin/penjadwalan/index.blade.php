@@ -12,7 +12,7 @@
         'sempro' => 'Sempro',
         'semhas' => 'Semhas',
         'sidang' => 'Sidang',
-        'evaluasi_publikasi' => 'Evaluasi Publikasi',
+        'evaluasi_publikasi' => 'Sidang Publikasi',
     ];
     $jalurLabels = [
         'reguler' => 'Reguler',

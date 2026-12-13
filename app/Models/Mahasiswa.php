@@ -99,6 +99,51 @@ class Mahasiswa extends Model
         return $this->hasMany(BerkasMahasiswa::class);
     }
 
+    public function dataAkademik()
+    {
+        return $this->hasOne(DataAkademik::class);
+    }
+
+    public function kompre()
+    {
+        return $this->hasMany(KomprePendaftaran::class);
+    }
+
+    /** Kelulusan Kompre tetap berlaku setelah usulan direset atau jalur dipindah. */
+    public function hasPassedKompre(): bool
+    {
+        return $this->kompre()->where('hasil', KomprePendaftaran::HASIL_LULUS)->exists();
+    }
+
+    /** Pernyataan eligibility sudah dikirim tetapi belum diputuskan admin. */
+    public function scopeMenungguVerifikasiEligibility($query)
+    {
+        return $query->whereNotNull('eligible_checked_at')->whereNull('eligibility_verified_at');
+    }
+
+    public function jadwalPendaftaran()
+    {
+        return $this->hasMany(JadwalPendaftaran::class);
+    }
+
+    /** Menyaring berdasarkan status gabungan berkas sebuah tahap pada usulan aktif. */
+    public function scopeBerkasTahapStatus($query, string $tahap, string $status)
+    {
+        $berkas = fn (?string $statusBerkas) => fn ($builder) => $builder
+            ->where('jenis_berkas', $tahap)
+            ->when($statusBerkas, fn ($inner) => $inner->where('berkas_mahasiswa.status', $statusBerkas))
+            ->whereHas('usulanSkripsi', fn ($usulan) => $usulan->where('is_active', true));
+
+        return match ($status) {
+            'rejected' => $query->whereHas('berkas', $berkas('rejected')),
+            'pending' => $query->whereHas('berkas', $berkas('pending'))->whereDoesntHave('berkas', $berkas('rejected')),
+            'approved' => $query->whereHas('berkas', $berkas(null))
+                ->whereDoesntHave('berkas', $berkas('pending'))
+                ->whereDoesntHave('berkas', $berkas('rejected')),
+            default => $query,
+        };
+    }
+
     public function activeUsulan()
     {
         return $this->usulanSkripsi()->active();

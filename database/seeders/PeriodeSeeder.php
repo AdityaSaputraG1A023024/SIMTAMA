@@ -10,7 +10,7 @@ class PeriodeSeeder extends Seeder
 {
     public function run(): void
     {
-        // Data periode FIXED (5 jenis)
+        // Data periode FIXED (6 jenis)
         $periodeData = [
             [
                 'jenis' => 'pengajuan_usulan',
@@ -19,6 +19,14 @@ class PeriodeSeeder extends Seeder
                 'tanggal_selesai' => Carbon::now()->addMonths(3)->toDateString(),
                 'kuota' => 100,
                 'catatan' => 'Periode pengajuan usulan judul skripsi',
+            ],
+            [
+                'jenis' => 'pendaftaran_kompre',
+                'is_open' => true,
+                'tanggal_mulai' => Carbon::now()->subDays(7)->toDateString(),
+                'tanggal_selesai' => Carbon::now()->addMonths(2)->toDateString(),
+                'kuota' => null,
+                'catatan' => 'Periode pendaftaran Ujian Komprehensif',
             ],
             [
                 'jenis' => 'pendaftaran_sempro',
@@ -50,7 +58,7 @@ class PeriodeSeeder extends Seeder
                 'tanggal_mulai' => Carbon::now()->subDays(7)->toDateString(),
                 'tanggal_selesai' => Carbon::now()->addMonths(2)->toDateString(),
                 'kuota' => 20,
-                'catatan' => 'Periode evaluasi publikasi',
+                'catatan' => 'Periode sidang publikasi',
             ],
         ];
 

@@ -22,7 +22,7 @@
         ],
         'evaluasi_publikasi' => [
             'accent' => 'violet',
-            'title' => 'Evaluasi Publikasi',
+            'title' => 'Sidang Publikasi',
         ],
     ];
 
@@ -99,6 +99,7 @@
                                     <div class="mt-2 flex flex-wrap items-center gap-3 text-sm text-slate-500">
                                         <span>Kode: <strong class="text-slate-700">{{ $item->kode }}</strong></span>
                                         <span>Urutan: <strong class="text-slate-700">{{ $item->urutan }}</strong></span>
+                                        <span>{{ $item->wajib ? 'Wajib' : 'Opsional' }}{{ $item->jalur ? ', jalur '.$item->jalur : '' }}</span>
                                     </div>
                                 </div>
 
@@ -152,7 +153,24 @@
                                     <input type="number" name="urutan" min="1" max="999" value="{{ old('urutan', $item->urutan) }}" class="field-input">
                                 </div>
 
-                                <div class="flex items-end justify-end">
+                                <div>
+                                    <label class="field-label text-sm">Berlaku untuk</label>
+                                    <select name="jalur" class="field-input">
+                                        @foreach(['' => 'Semua jalur', 'reguler' => 'Jalur reguler', 'publikasi' => 'Jalur publikasi'] as $value => $label)
+                                            <option value="{{ $value }}" @selected(($item->jalur ?? '') === $value)>{{ $label }}</option>
+                                        @endforeach
+                                    </select>
+                                </div>
+
+                                <div class="flex items-end">
+                                    <input type="hidden" name="wajib" value="0">
+                                    <label class="inline-flex items-center gap-2 pb-2.5 text-sm text-slate-700">
+                                        <input type="checkbox" name="wajib" value="1" class="rounded border-slate-300 text-primary-600" @checked($item->wajib)>
+                                        Wajib diunggah
+                                    </label>
+                                </div>
+
+                                <div class="flex items-end justify-end md:col-span-2">
                                     <button type="submit" class="btn btn-primary w-full md:w-auto">Simpan Perubahan</button>
                                 </div>
 
@@ -215,6 +233,23 @@
                             @error('urutan')
                                 <p class="mt-1 text-sm text-red-600">{{ $message }}</p>
                             @enderror
+                        </div>
+
+                        <div>
+                            <label class="field-label text-sm">Berlaku untuk</label>
+                            <select name="jalur" class="field-input">
+                                @foreach(['' => 'Semua jalur', 'reguler' => 'Jalur reguler', 'publikasi' => 'Jalur publikasi'] as $value => $label)
+                                    <option value="{{ $value }}" @selected((string) old('jalur') === $value)>{{ $label }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+
+                        <div class="flex items-end">
+                            <input type="hidden" name="wajib" value="0">
+                            <label class="inline-flex items-center gap-2 pb-2.5 text-sm text-slate-700">
+                                <input type="checkbox" name="wajib" value="1" class="rounded border-slate-300 text-primary-600" @checked(old('wajib', '1') === '1')>
+                                Wajib diunggah
+                            </label>
                         </div>
 
                         <button type="submit" class="btn btn-primary w-full">Tambah Requirement</button>

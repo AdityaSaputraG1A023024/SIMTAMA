@@ -43,6 +43,8 @@ class ManajemenBerkasController extends Controller
             'kode' => ['required', 'alpha_dash', 'max:100'],
             'nama' => ['required', 'string', 'max:255'],
             'urutan' => ['required', 'integer', 'min:1', 'max:999'],
+            'jalur' => ['nullable', 'in:reguler,publikasi'],
+            'wajib' => ['sometimes', 'boolean'],
             'selected_tahap' => ['nullable', 'in:'.implode(',', PersyaratanBerkas::TAHAP_OPTIONS)],
         ]);
 
@@ -62,6 +64,8 @@ class ManajemenBerkasController extends Controller
             'kode' => $validated['kode'],
             'nama' => $validated['nama'],
             'urutan' => $validated['urutan'],
+            'jalur' => $validated['jalur'] ?? null,
+            'wajib' => $validated['wajib'] ?? true,
             'is_active' => true,
         ]);
 
@@ -75,12 +79,16 @@ class ManajemenBerkasController extends Controller
         $validated = $request->validate([
             'nama' => ['required', 'string', 'max:255'],
             'urutan' => ['required', 'integer', 'min:1', 'max:999'],
+            'jalur' => ['nullable', 'in:reguler,publikasi'],
+            'wajib' => ['sometimes', 'boolean'],
             'selected_tahap' => ['nullable', 'in:'.implode(',', PersyaratanBerkas::TAHAP_OPTIONS)],
         ]);
 
         $persyaratanBerkas->update([
             'nama' => $validated['nama'],
             'urutan' => $validated['urutan'],
+            'jalur' => $validated['jalur'] ?? null,
+            'wajib' => $validated['wajib'] ?? $persyaratanBerkas->wajib,
         ]);
 
         return redirect()

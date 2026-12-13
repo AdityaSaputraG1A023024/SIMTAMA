@@ -42,6 +42,9 @@ class BerkasUploadService
                 }
 
                 $file = $validatedFiles[$requirement->kode] ?? null;
+                if (!$file && !$current && !$requirement->wajib) {
+                    continue;
+                }
                 if (!$file) {
                     throw new RuntimeException("File {$requirement->kode} tidak ditemukan pada data tervalidasi.");
                 }

@@ -33,6 +33,7 @@ class DashboardController extends Controller
             ['label' => 'Jadwal Dijadwalkan', 'value' => (string) $jadwalDone, 'helper' => 'Sudah diumumkan', 'tone' => 'approved'],
             ['label' => 'Jadwal Selesai', 'value' => (string) $jadwalScheduled, 'helper' => 'Acara terlaksana', 'tone' => 'info'],
             ['label' => 'Jadwal Dibatalkan', 'value' => (string) $jadwalCancelled, 'helper' => 'Perlu tindak lanjut', 'tone' => 'danger'],
+            ['label' => 'Eligibility Menunggu', 'value' => (string) Mahasiswa::menungguVerifikasiEligibility()->count(), 'helper' => 'Perlu verifikasi', 'tone' => 'pending'],
         ];
 
         $quickActions = [

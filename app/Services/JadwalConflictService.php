@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\JadwalPendaftaran;
+use App\Models\KomprePendaftaran;
 use App\Models\UsulanSkripsi;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
@@ -30,8 +31,30 @@ class JadwalConflictService
         string $jamMulai,
         string $jamSelesai,
     ): void {
-        $dosenIds = $this->dosenIds($usulan);
+        $this->assertDosenLuang($this->dosenIds($usulan), $tanggal, $jamMulai, $jamSelesai, jadwal: $jadwal);
+    }
 
+    public function assertKompreTidakBentrok(
+        KomprePendaftaran $kompre,
+        ?int $pengujiId,
+        string $tanggal,
+        string $jamMulai,
+        string $jamSelesai,
+    ): void {
+        if ($pengujiId) {
+            $this->assertDosenLuang([$pengujiId], $tanggal, $jamMulai, $jamSelesai, kompre: $kompre);
+        }
+    }
+
+    /** @param int[] $dosenIds */
+    private function assertDosenLuang(
+        array $dosenIds,
+        string $tanggal,
+        string $jamMulai,
+        string $jamSelesai,
+        ?JadwalPendaftaran $jadwal = null,
+        ?KomprePendaftaran $kompre = null,
+    ): void {
         $query = JadwalPendaftaran::query()
             ->with([
                 'mahasiswa.user',
@@ -41,7 +64,7 @@ class JadwalConflictService
                 'usulanSkripsi.penguji2',
             ]);
 
-        if ($jadwal->exists) {
+        if ($jadwal?->exists) {
             $query->whereKeyNot($jadwal->id);
         }
 
@@ -62,11 +85,21 @@ class JadwalConflictService
             ->orderBy('jam_mulai')
             ->get();
 
-        if ($conflicts->isEmpty()) {
+        $kompreConflicts = KomprePendaftaran::query()
+            ->with(['mahasiswa.user', 'penguji'])
+            ->when($kompre?->exists, fn ($query) => $query->whereKeyNot($kompre->id))
+            ->whereIn('penguji_id', $dosenIds)
+            ->whereDate('tanggal', $tanggal)
+            ->where('jam_mulai', '<', $jamSelesai)
+            ->where('jam_selesai', '>', $jamMulai)
+            ->orderBy('jam_mulai')
+            ->get();
+
+        if ($conflicts->isEmpty() && $kompreConflicts->isEmpty()) {
             return;
         }
 
-        $details = $conflicts->map(function (JadwalPendaftaran $conflict) use ($dosenIds) {
+        $details = $conflicts->toBase()->map(function (JadwalPendaftaran $conflict) use ($dosenIds) {
             $conflictingLecturers = $this->lecturers($conflict->usulanSkripsi)
                 ->filter(fn (array $lecturer) => in_array($lecturer['id'], $dosenIds, true))
                 ->pluck('name')
@@ -81,7 +114,13 @@ class JadwalConflictService
                 $conflict->jam_selesai?->format('H:i') ?? (string) $conflict->jam_selesai,
                 $conflictingLecturers->implode(', '),
             );
-        })->implode('; ');
+        })->concat($kompreConflicts->toBase()->map(fn (KomprePendaftaran $conflict) => sprintf(
+            'Kompre (%s) pukul %s–%s, dosen: %s',
+            $conflict->mahasiswa?->user?->name ?? 'mahasiswa lain',
+            $conflict->jam_mulai->format('H:i'),
+            $conflict->jam_selesai->format('H:i'),
+            $conflict->penguji->name,
+        )))->implode('; ');
 
         throw ValidationException::withMessages([
             'jam_mulai' => "Jadwal bertabrakan dengan jadwal dosen yang sudah ada: {$details}. Silakan pilih tanggal atau jam lain.",

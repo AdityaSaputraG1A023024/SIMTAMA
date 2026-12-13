@@ -2,7 +2,6 @@
 
 namespace Tests\Feature\Dosen;
 
-use App\Models\BerkasMahasiswa;
 use App\Models\HasilTahap;
 use App\Models\JadwalPendaftaran;
 use App\Models\KBK;
@@ -11,10 +10,12 @@ use App\Models\PenilaianTahap;
 use App\Models\User;
 use App\Models\UsulanSkripsi;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\Concerns\MemenuhiPrasyaratTahap;
 use Tests\TestCase;
 
 class PenilaianTahapSemproTest extends TestCase
 {
+    use MemenuhiPrasyaratTahap;
     use RefreshDatabase;
 
     public function test_admin_schedule_creation_generates_four_sempro_evaluators(): void
@@ -30,7 +31,7 @@ class PenilaianTahapSemproTest extends TestCase
             'status' => JadwalPendaftaran::STATUS_DONE,
         ])->assertRedirect(route('admin.penjadwalan.sempro.index'));
 
-        $jadwal = JadwalPendaftaran::query()->firstOrFail();
+        $jadwal = JadwalPendaftaran::query()->where('jenis', 'sempro')->firstOrFail();
         $penilaian = PenilaianTahap::query()
             ->where('created_from_jadwal_id', $jadwal->id)
             ->orderBy('id')
@@ -86,7 +87,7 @@ class PenilaianTahapSemproTest extends TestCase
 
         $this->actingAs($context['penguji_1'])
             ->post(route('dosen.hasil-tahap.store', ['tahap' => 'sempro', 'usulan' => $context['usulan']]), [
-                'status' => 'lulus',
+                'keputusan' => 'minor',
                 'catatan' => '',
             ])
             ->assertSessionHasErrors('penilaian');
@@ -100,14 +101,14 @@ class PenilaianTahapSemproTest extends TestCase
 
         $this->actingAs($context['penguji_1'])
             ->post(route('dosen.hasil-tahap.store', ['tahap' => 'sempro', 'usulan' => $context['usulan']]), [
-                'status' => 'gagal',
+                'keputusan' => 'ulang',
                 'catatan' => '',
             ])
             ->assertSessionHasErrors('catatan');
 
         $this->actingAs($context['penguji_1'])
             ->post(route('dosen.hasil-tahap.store', ['tahap' => 'sempro', 'usulan' => $context['usulan']]), [
-                'status' => 'gagal',
+                'keputusan' => 'ulang',
                 'catatan' => 'Keputusan akhir penguji 1',
             ])
             ->assertRedirect();
@@ -176,17 +177,7 @@ class PenilaianTahapSemproTest extends TestCase
             'penguji_2_id' => $penguji2->id,
         ]);
 
-        BerkasMahasiswa::create([
-            'mahasiswa_id' => $mahasiswa->id,
-            'usulan_skripsi_id' => $usulan->id,
-            'jenis_berkas' => 'sempro',
-            'nama_berkas' => 'Berkas Sempro',
-            'file_path' => 'sempro/test.pdf',
-            'file_name' => 'test.pdf',
-            'file_size' => 512,
-            'status' => 'approved',
-            'uploaded_at' => now(),
-        ]);
+        $this->penuhiPrasyarat($usulan, 'sempro');
 
         return [
             'mahasiswa' => $mahasiswa,

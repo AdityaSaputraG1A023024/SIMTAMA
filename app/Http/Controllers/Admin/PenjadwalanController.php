@@ -162,7 +162,7 @@ class PenjadwalanController extends Controller
             'sempro' => 'Sempro',
             'semhas' => 'Semhas',
             'sidang' => 'Sidang',
-            'evaluasi_publikasi' => 'Evaluasi Publikasi',
+            'evaluasi_publikasi' => 'Sidang Publikasi',
         ];
     }
 

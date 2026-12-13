@@ -4,6 +4,10 @@ use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\UsulanDokumenController;
 use App\Http\Controllers\BimbinganDokumenController;
 use App\Http\Controllers\BerkasMahasiswaDokumenController;
+use App\Http\Controllers\KompreDokumenController;
+use App\Http\Controllers\Admin\KompreController as AdminKompreController;
+use App\Http\Controllers\Dosen\KompreController as DosenKompreController;
+use App\Http\Controllers\Mahasiswa\KompreController as MahasiswaKompreController;
 use App\Http\Controllers\Admin\DashboardController as AdminDashboardController;
 use App\Http\Controllers\Dosen\DashboardController as DosenDashboardController;
 use App\Http\Controllers\Mahasiswa\DashboardController as MahasiswaDashboardController;
@@ -54,6 +58,7 @@ use App\Http\Controllers\LandingPageController;
 use App\Http\Controllers\PengumumanController;
 use App\Http\Controllers\PublicInformasiController;
 use App\Http\Controllers\PublicPengumumanController;
+use App\Http\Controllers\RevisiDokumenController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', LandingPageController::class)->name('landing');
@@ -90,6 +95,9 @@ Route::middleware('auth')->group(function () {
     Route::get('/bimbingan-files/{bimbingan}/preview', [BimbinganDokumenController::class, 'preview'])->name('bimbingan.preview');
     Route::get('/bimbingan-files/{bimbingan}/download', [BimbinganDokumenController::class, 'download'])->name('bimbingan.download');
     Route::get('/berkas-mahasiswa/{berkas}/preview', [BerkasMahasiswaDokumenController::class, 'preview'])->name('berkas-mahasiswa.preview');
+    Route::get('/kompre-files/{kompre}/{jenis}', KompreDokumenController::class)->whereIn('jenis', ['formulir', 'transkrip'])->name('kompre.dokumen');
+    Route::get('/berkas-akhir-files/{berkasAkhir}', \App\Http\Controllers\BerkasAkhirDokumenController::class)->name('berkas-akhir.dokumen');
+    Route::get('/revisi-files/{revisi}', RevisiDokumenController::class)->name('revisi.dokumen');
     Route::get('/berkas-mahasiswa/{berkas}/download', [BerkasMahasiswaDokumenController::class, 'download'])->name('berkas-mahasiswa.download');
 });
 
@@ -116,6 +124,10 @@ Route::middleware(['auth', 'verified', 'role:mahasiswa'])->prefix('mahasiswa')->
     Route::post('/pindah-jalur-requests', [MahasiswaPindahJalurRequestController::class, 'store'])->name('pindah-jalur-requests.store');
     Route::post('/reset-usulan-requests', [MahasiswaResetUsulanRequestController::class, 'store'])->name('reset-usulan-requests.store');
     
+    // Ujian Komprehensif - paralel dengan skripsi, tidak memerlukan jalur
+    Route::get('/kompre', [MahasiswaKompreController::class, 'index'])->name('kompre.index');
+    Route::post('/kompre', [MahasiswaKompreController::class, 'store'])->name('kompre.store');
+
     // Informasi & Syarat - SELALU bisa diakses
     Route::get('/informasi', [MahasiswaInformasiController::class, 'index'])->name('informasi.index');
     Route::get('/informasi/{informasi}', [MahasiswaInformasiController::class, 'show'])->name('informasi.show');
@@ -127,6 +139,8 @@ Route::middleware(['auth', 'verified', 'role:mahasiswa'])->prefix('mahasiswa')->
         Route::post('/usulan', [UsulanSkripsiController::class, 'store'])->name('usulan.store');
         Route::post('/usulan/restart', [UsulanSkripsiController::class, 'restart'])->name('usulan.restart');
         Route::get('/usulan/status', [UsulanSkripsiController::class, 'index'])->name('usulan.index');
+
+        Route::post('/usulan/ganti-judul', [\App\Http\Controllers\Mahasiswa\GantiJudulController::class, 'store'])->name('ganti-judul.store');
 
         // Bimbingan Mahasiswa
         Route::get('/bimbingan', [\App\Http\Controllers\Mahasiswa\BimbinganController::class, 'index'])->name('bimbingan.index');
@@ -157,8 +171,11 @@ Route::middleware(['auth', 'verified', 'role:mahasiswa'])->prefix('mahasiswa')->
         // Jadwal Mahasiswa
         Route::get('/jadwal', [MahasiswaJadwalController::class, 'index'])->name('jadwal.index');
         Route::get('/jadwal/{jadwal}', [MahasiswaJadwalController::class, 'show'])->name('jadwal.show');
+        Route::get('/administrasi-akhir', [\App\Http\Controllers\Mahasiswa\AdministrasiAkhirController::class, 'index'])->name('administrasi-akhir.index');
+        Route::post('/administrasi-akhir/{jenis}', [\App\Http\Controllers\Mahasiswa\AdministrasiAkhirController::class, 'store'])->name('administrasi-akhir.store');
         Route::get('/hasil-tahap', [MahasiswaHasilTahapController::class, 'index'])->name('hasil-tahap.index');
         Route::get('/hasil-tahap/{hasilTahap}', [MahasiswaHasilTahapController::class, 'show'])->name('hasil-tahap.show');
+        Route::post('/hasil-tahap/{hasilTahap}/revisi', [\App\Http\Controllers\Mahasiswa\RevisiTahapController::class, 'store'])->name('revisi.store');
 
         // Topik Skripsi Mahasiswa
         Route::get('/topik-skripsi', [\App\Http\Controllers\Mahasiswa\TopikSkripsiController::class, 'index'])->name('topik-skripsi.index');
@@ -184,6 +201,18 @@ Route::middleware(['auth', 'verified', 'role:dosen,koordinator'])->prefix('dosen
     Route::put('/penilaian-tahap/{tahap}/{usulan}', [DosenPenilaianTahapController::class, 'update'])->name('penilaian-tahap.update');
     Route::get('/hasil-tahap/{tahap}/{usulan}', [DosenHasilTahapController::class, 'show'])->name('hasil-tahap.show');
     Route::post('/hasil-tahap/{tahap}/{usulan}', [DosenHasilTahapController::class, 'store'])->name('hasil-tahap.store');
+
+    // Ganti judul mahasiswa bimbingan
+    Route::get('/ganti-judul', [\App\Http\Controllers\Dosen\GantiJudulController::class, 'index'])->name('ganti-judul.index');
+    Route::post('/ganti-judul/{gantiJudul}', [\App\Http\Controllers\Dosen\GantiJudulController::class, 'update'])->name('ganti-judul.update');
+
+    // Revisi setelah keputusan minor atau major
+    Route::get('/revisi', [\App\Http\Controllers\Dosen\RevisiTahapController::class, 'index'])->name('revisi.index');
+    Route::post('/revisi/{revisi}', [\App\Http\Controllers\Dosen\RevisiTahapController::class, 'update'])->name('revisi.update');
+
+    // Ujian Komprehensif
+    Route::get('/kompre', [DosenKompreController::class, 'index'])->name('kompre.index');
+    Route::post('/kompre/{kompre}/nilai', [DosenKompreController::class, 'nilai'])->name('kompre.nilai');
 
     // Validasi Bimbingan
     Route::get('/bimbingan', [\App\Http\Controllers\Dosen\BimbinganValidasiController::class, 'index'])->name('bimbingan.index');
@@ -269,11 +298,20 @@ Route::middleware(['auth', 'verified', 'role:admin'])->prefix('admin')->name('ad
     Route::delete('/kbk/{kbk}', [AdminKBKController::class, 'destroy'])->name('kbk.destroy');
 
     // Manajemen User - Mahasiswa
+    // Ujian Komprehensif
+    Route::get('/kompre', [AdminKompreController::class, 'index'])->name('kompre.index');
+    Route::get('/kompre/{kompre}', [AdminKompreController::class, 'show'])->name('kompre.show');
+    Route::post('/kompre/{kompre}/periksa', [AdminKompreController::class, 'periksa'])->name('kompre.periksa');
+    Route::post('/kompre/{kompre}/jadwal', [AdminKompreController::class, 'jadwalkan'])->name('kompre.jadwal');
+    Route::post('/kompre/{kompre}/nilai', [AdminKompreController::class, 'nilai'])->name('kompre.nilai');
+    Route::post('/kompre/{kompre}/perbaikan', [AdminKompreController::class, 'perbaikan'])->name('kompre.perbaikan');
+
     Route::get('/mahasiswa', [AdminMahasiswaController::class, 'index'])->name('mahasiswa.index');
     Route::get('/mahasiswa/create', [AdminMahasiswaController::class, 'create'])->name('mahasiswa.create');
     Route::post('/mahasiswa', [AdminMahasiswaController::class, 'store'])->name('mahasiswa.store');
     Route::get('/mahasiswa/{mahasiswa}', [AdminMahasiswaController::class, 'show'])->name('mahasiswa.show');
     Route::post('/mahasiswa/{mahasiswa}/verify-eligibility', [AdminMahasiswaController::class, 'verifyEligibility'])->name('mahasiswa.verify-eligibility');
+    Route::put('/mahasiswa/{mahasiswa}/data-akademik', [AdminMahasiswaController::class, 'simpanDataAkademik'])->name('mahasiswa.data-akademik');
     Route::get('/mahasiswa/{mahasiswa}/edit', [AdminMahasiswaController::class, 'edit'])->name('mahasiswa.edit');
     Route::put('/mahasiswa/{mahasiswa}', [AdminMahasiswaController::class, 'update'])->name('mahasiswa.update');
     Route::delete('/mahasiswa/{mahasiswa}', [AdminMahasiswaController::class, 'destroy'])->name('mahasiswa.destroy');
@@ -326,6 +364,15 @@ Route::middleware(['auth', 'verified', 'role:admin'])->prefix('admin')->name('ad
     Route::get('/pendaftaran/evaluasi-publikasi/{mahasiswa}', [AdminPendaftaranEvaluasiPublikasiController::class, 'show'])->name('pendaftaran.evaluasi-publikasi.show');
 
     // Penjadwalan Sempro
+    Route::get('/administrasi-akhir', [\App\Http\Controllers\Admin\AdministrasiAkhirController::class, 'index'])->name('administrasi-akhir.index');
+    Route::get('/administrasi-akhir/{usulan}', [\App\Http\Controllers\Admin\AdministrasiAkhirController::class, 'show'])->name('administrasi-akhir.show');
+    Route::post('/administrasi-akhir/{usulan}/selesai', [\App\Http\Controllers\Admin\AdministrasiAkhirController::class, 'selesai'])->name('administrasi-akhir.selesai');
+    Route::post('/administrasi-akhir/berkas/{berkasAkhir}', [\App\Http\Controllers\Admin\AdministrasiAkhirController::class, 'update'])->name('administrasi-akhir.update');
+
+    Route::get('/pelaksanaan/{jadwal}', [\App\Http\Controllers\Admin\PelaksanaanSeminarController::class, 'edit'])->name('pelaksanaan.edit');
+    Route::post('/pelaksanaan/{jadwal}', [\App\Http\Controllers\Admin\PelaksanaanSeminarController::class, 'update'])->name('pelaksanaan.update');
+    Route::get('/pelaksanaan/{jadwal}/foto/{posisi}', [\App\Http\Controllers\Admin\PelaksanaanSeminarController::class, 'foto'])->whereIn('posisi', ['depan', 'belakang'])->name('pelaksanaan.foto');
+
     Route::get('/penjadwalan', [AdminPenjadwalanController::class, 'index'])->name('penjadwalan.index');
     Route::get('/penjadwalan/print', [AdminPenjadwalanController::class, 'previewPrint'])->name('penjadwalan.print');
     Route::post('/penjadwalan/print', [AdminPenjadwalanController::class, 'print'])->name('penjadwalan.print.generate');

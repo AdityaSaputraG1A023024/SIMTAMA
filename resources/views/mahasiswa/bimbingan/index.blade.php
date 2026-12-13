@@ -20,6 +20,23 @@
             <a href="{{ route('mahasiswa.bimbingan.create') }}" class="btn btn-primary">Tambah Bimbingan</a>
         </div>
 
+        @if($progres)
+            <section class="app-panel p-5 md:p-6">
+                <p class="text-sm text-slate-600">Bimbingan disetujui untuk mendaftar <strong>{{ $progres['tahap'] }}</strong>. Minimal {{ config('skripsi.bimbingan_minimal') }} dari setiap pembimbing, dihitung setelah tahap sebelumnya dilaksanakan.</p>
+                <div class="mt-4 grid gap-4 sm:grid-cols-2">
+                    @foreach(['PU' => 'Pembimbing Utama', 'PP' => 'Pembimbing Pendamping'] as $kode => $label)
+                        <div>
+                            <div class="flex justify-between text-sm">
+                                <span class="font-medium text-slate-700">{{ $label }}</span>
+                                <span class="font-semibold text-slate-900">{{ $progres['jumlah'][$kode] }}/{{ config('skripsi.bimbingan_minimal') }}</span>
+                            </div>
+                            <progress class="mt-2 h-2 w-full" value="{{ $progres['jumlah'][$kode] }}" max="{{ config('skripsi.bimbingan_minimal') }}" aria-label="{{ $label }}"></progress>
+                        </div>
+                    @endforeach
+                </div>
+            </section>
+        @endif
+
         <div class="toolbar-card">
             <form method="GET" class="grid gap-4 md:grid-cols-2 xl:grid-cols-6">
                 <div class="md:col-span-2">

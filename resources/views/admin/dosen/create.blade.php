@@ -71,6 +71,8 @@
                 </div>
             </div>
 
+            @include('admin.dosen.partials.kualifikasi', ['user' => null])
+
             <div class="flex items-center gap-3">
                 <button type="submit" class="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700">Simpan</button>
                 <a href="{{ route('admin.dosen.index') }}" class="rounded-lg border border-gray-200 px-4 py-2 text-sm font-semibold text-gray-600 hover:bg-gray-50">Batal</a>

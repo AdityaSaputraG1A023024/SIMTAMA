@@ -7,15 +7,16 @@ use App\Models\HasilTahap;
 use App\Models\JadwalPendaftaran;
 use App\Models\KBK;
 use App\Models\Mahasiswa;
-use App\Models\PersyaratanBerkas;
 use App\Models\PenilaianTahap;
 use App\Models\User;
 use App\Models\UsulanSkripsi;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\Concerns\MemenuhiPrasyaratTahap;
 use Tests\TestCase;
 
 class PenilaianTahapEvaluasiPublikasiTest extends TestCase
 {
+    use MemenuhiPrasyaratTahap;
     use RefreshDatabase;
 
     public function test_admin_index_only_lists_students_ready_for_evaluasi_publikasi(): void
@@ -35,7 +36,7 @@ class PenilaianTahapEvaluasiPublikasiTest extends TestCase
         $response = $this->get(route('admin.penjadwalan.evaluasi-publikasi.index'));
         $this->assertFalse($response->viewData('mahasiswaList')->contains('id', $context['mahasiswa']->id));
 
-        $this->createApprovedRequirementFile($context['mahasiswa'], $context['usulan'], $berkas->persyaratanBerkas);
+        $this->setujuiSemuaBerkas($context['usulan'], 'evaluasi_publikasi');
 
         HasilTahap::query()
             ->where('usulan_skripsi_id', $context['usulan']->id)
@@ -59,7 +60,7 @@ class PenilaianTahapEvaluasiPublikasiTest extends TestCase
             'status' => JadwalPendaftaran::STATUS_DONE,
         ])->assertRedirect(route('admin.penjadwalan.evaluasi-publikasi.index'));
 
-        $jadwal = JadwalPendaftaran::query()->firstOrFail();
+        $jadwal = JadwalPendaftaran::query()->where('jenis', 'evaluasi_publikasi')->firstOrFail();
         $penilaian = PenilaianTahap::query()
             ->where('created_from_jadwal_id', $jadwal->id)
             ->get();
@@ -73,7 +74,7 @@ class PenilaianTahapEvaluasiPublikasiTest extends TestCase
         ], $penilaian->pluck('peran')->all());
     }
 
-    public function test_failed_first_attempt_reopens_evaluasi_publikasi_for_all_four_evaluators(): void
+    public function test_hasil_ulang_mengunci_percobaan_pertama_tanpa_membatalkan_usulan(): void
     {
         $context = $this->createScheduledEvaluasiPublikasiContext();
 
@@ -93,8 +94,8 @@ class PenilaianTahapEvaluasiPublikasiTest extends TestCase
 
         $this->actingAs($context['penguji_1'])
             ->post(route('dosen.hasil-tahap.store', ['tahap' => 'evaluasi_publikasi', 'usulan' => $context['usulan']]), [
-                'status' => 'gagal',
-                'catatan' => 'Evaluasi publikasi percobaan pertama',
+                'keputusan' => 'ulang',
+                'catatan' => 'Sidang publikasi percobaan pertama',
             ])
             ->assertRedirect();
 
@@ -105,44 +106,10 @@ class PenilaianTahapEvaluasiPublikasiTest extends TestCase
             'percobaan_ke' => 1,
         ]);
 
-        $this->assertSame(0, PenilaianTahap::query()->whereNotNull('submitted_at')->count());
-        $this->assertSame(0, PenilaianTahap::query()->where('is_locked', true)->count());
-    }
+        $this->assertTrue($context['usulan']->fresh()->is_active);
+        $this->assertSame(4, PenilaianTahap::query()->where('is_locked', true)->count());
 
-    public function test_failed_second_attempt_requires_manual_restart_for_evaluasi_publikasi(): void
-    {
-        $context = $this->createScheduledEvaluasiPublikasiContext();
-
-        foreach ([1, 2] as $attempt) {
-            foreach ([
-                $context['pembimbing_utama'],
-                $context['pembimbing_pendamping'],
-                $context['penguji_2'],
-                $context['penguji_1'],
-            ] as $dosen) {
-                $this->actingAs($dosen)
-                    ->put(route('dosen.penilaian-tahap.update', ['tahap' => 'evaluasi_publikasi', 'usulan' => $context['usulan']]), [
-                        'status' => 'gagal',
-                        'catatan' => 'Catatan percobaan ' . $attempt . ' untuk ' . $dosen->name,
-                    ])
-                    ->assertRedirect();
-            }
-
-            $this->actingAs($context['penguji_1'])
-                ->post(route('dosen.hasil-tahap.store', ['tahap' => 'evaluasi_publikasi', 'usulan' => $context['usulan']]), [
-                    'status' => 'gagal',
-                    'catatan' => 'Keputusan percobaan ' . $attempt,
-                ])
-                ->assertRedirect();
-        }
-
-        $context['usulan']->refresh();
-
-        $this->assertSame('cancelled', $context['usulan']->status);
-        $this->assertSame('evaluasi_publikasi_gagal_dua_kali', $context['usulan']->restart_reason_code);
-        $this->assertNotNull($context['usulan']->restart_ready_at);
-        $this->assertNull($context['usulan']->restart_started_at);
-        $this->assertSame(2, HasilTahap::query()->where('tahap', 'evaluasi_publikasi')->count());
+        $this->get(route('dosen.penilaian-tahap.index'))->assertOk()->assertSee('Ulang');
     }
 
     private function createScheduledEvaluasiPublikasiContext(): array
@@ -180,13 +147,13 @@ class PenilaianTahapEvaluasiPublikasiTest extends TestCase
         $kbk = KBK::create([
             'kode' => 'RPL79',
             'nama' => 'Rekayasa Perangkat Lunak',
-            'deskripsi' => 'KBK evaluasi publikasi',
+            'deskripsi' => 'KBK sidang publikasi',
         ]);
 
         $usulan = UsulanSkripsi::create([
             'mahasiswa_id' => $mahasiswa->id,
-            'judul' => 'Sistem Penilaian Evaluasi Publikasi',
-            'deskripsi' => 'Deskripsi usulan evaluasi publikasi',
+            'judul' => 'Sistem Penilaian Sidang Publikasi',
+            'deskripsi' => 'Deskripsi usulan sidang publikasi',
             'kbk_id' => $kbk->id,
             'jalur' => 'publikasi',
             'status' => 'approved',
@@ -198,20 +165,7 @@ class PenilaianTahapEvaluasiPublikasiTest extends TestCase
             'penguji_2_id' => $penguji2->id,
         ]);
 
-        HasilTahap::create([
-            'usulan_skripsi_id' => $usulan->id,
-            'tahap' => 'sempro',
-            'status' => 'lulus',
-            'percobaan_ke' => 1,
-            'ditentukan_oleh' => $pembimbingUtama->id,
-            'catatan' => 'Sempro telah difinalisasi',
-        ]);
-
-        PersyaratanBerkas::query()
-            ->where('tahap', PersyaratanBerkas::TAHAP_EVALUASI_PUBLIKASI)
-            ->where('is_active', true)
-            ->get()
-            ->each(fn (PersyaratanBerkas $requirement) => $this->createApprovedRequirementFile($mahasiswa, $usulan, $requirement));
+        $this->penuhiPrasyarat($usulan, 'evaluasi_publikasi');
 
         return [
             'mahasiswa' => $mahasiswa,
@@ -221,21 +175,5 @@ class PenilaianTahapEvaluasiPublikasiTest extends TestCase
             'penguji_1' => $penguji1,
             'penguji_2' => $penguji2,
         ];
-    }
-
-    private function createApprovedRequirementFile(Mahasiswa $mahasiswa, UsulanSkripsi $usulan, PersyaratanBerkas $requirement): void
-    {
-        BerkasMahasiswa::create([
-            'mahasiswa_id' => $mahasiswa->id,
-            'usulan_skripsi_id' => $usulan->id,
-            'persyaratan_berkas_id' => $requirement->id,
-            'jenis_berkas' => 'evaluasi_publikasi',
-            'nama_berkas' => $requirement->nama,
-            'file_path' => 'evaluasi-publikasi/' . $requirement->kode . '.pdf',
-            'file_name' => $requirement->kode . '.pdf',
-            'file_size' => 512,
-            'status' => 'approved',
-            'uploaded_at' => now(),
-        ]);
     }
 }

@@ -34,7 +34,25 @@
         Riwayat Review
     </x-sidebar-link>
 
-    <x-sidebar-link :href="route('dosen.penilaian-tahap.index')" :active="request()->routeIs('dosen.penilaian-tahap.*') || request()->routeIs('dosen.hasil-tahap.*')">
+    <x-sidebar-link :href="route('dosen.kompre.index')" :active="request()->routeIs('dosen.kompre.*')">
+    <x-slot name="icon">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 14l9-5-9-5-9 5 9 5zm0 0v7m-6-9v5c0 1.5 2.7 3 6 3s6-1.5 6-3v-5"></path>
+        </svg>
+    </x-slot>
+    Ujian Komprehensif
+</x-sidebar-link>
+
+<x-sidebar-link :href="route('dosen.revisi.index')" :active="request()->routeIs('dosen.revisi.*')">
+    <x-slot name="icon">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.2 5.2l3.6 3.6M4 20h4L19 9a2.5 2.5 0 00-3.6-3.6L4.4 16.4 4 20z"></path>
+        </svg>
+    </x-slot>
+    Persetujuan Revisi
+</x-sidebar-link>
+
+<x-sidebar-link :href="route('dosen.penilaian-tahap.index')" :active="request()->routeIs('dosen.penilaian-tahap.*') || request()->routeIs('dosen.hasil-tahap.*')">
         <x-slot name="icon">
             <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17v-6m4 6V7m4 10v-3M5 21h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v14a2 2 0 002 2z"></path>
@@ -49,7 +67,16 @@
         <p class="px-3 text-xs font-semibold uppercase tracking-[0.18em] text-gray-400">Bimbingan dan Topik</p>
     </div>
 
-    <x-sidebar-link :href="route('dosen.bimbingan.index')" :active="request()->routeIs('dosen.bimbingan.*')">
+    <x-sidebar-link :href="route('dosen.ganti-judul.index')" :active="request()->routeIs('dosen.ganti-judul.*')">
+    <x-slot name="icon">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 7h11m0 0l-3-3m3 3l-3 3M20 17H9m0 0l3 3m-3-3l3-3"></path>
+        </svg>
+    </x-slot>
+    Ganti Judul
+</x-sidebar-link>
+
+<x-sidebar-link :href="route('dosen.bimbingan.index')" :active="request()->routeIs('dosen.bimbingan.*')">
         <x-slot name="icon">
             <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path>

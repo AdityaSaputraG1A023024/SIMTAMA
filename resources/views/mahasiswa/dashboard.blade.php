@@ -114,10 +114,31 @@
                                         </span>
                                     </div>
                                     <p class="mt-2 text-sm leading-6 text-current/90">{{ $step['description'] }}</p>
+                                    @if($step['syarat'] ?? [])
+                                        <ul class="mt-2 list-disc space-y-1 pl-5 text-sm leading-6">
+                                            @foreach($step['syarat'] as $alasan)<li>{{ $alasan }}</li>@endforeach
+                                        </ul>
+                                    @endif
                                 </div>
                             </div>
                         </div>
                     @endforeach
+                </div>
+
+                <div class="mt-6 border-t border-slate-200 pt-6">
+                    <p class="text-sm text-slate-500">Berjalan paralel, dapat diikuti sebelum atau sesudah Sempro.</p>
+                    <div class="mt-3 rounded-2xl border p-4 md:p-5 {{ $stepClasses[$kompre['state']] }}">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <h3 class="text-base font-semibold">{{ $kompre['title'] }}</h3>
+                            <a href="{{ route('mahasiswa.kompre.index') }}" class="action-link">Buka</a>
+                        </div>
+                        <p class="mt-2 text-sm leading-6">{{ $kompre['description'] }}</p>
+                        @if($kompre['syarat'] ?? [])
+                            <ul class="mt-2 list-disc space-y-1 pl-5 text-sm leading-6">
+                                @foreach($kompre['syarat'] as $alasan)<li>{{ $alasan }}</li>@endforeach
+                            </ul>
+                        @endif
+                    </div>
                 </div>
             </article>
 
@@ -232,7 +253,7 @@
                         <span class="text-sm text-slate-500">Catat progres</span>
                     </a>
                     <a href="{{ $mahasiswa->isJalurPublikasi() ? route('mahasiswa.pendaftaran.evaluasi-publikasi.status') : route('mahasiswa.pendaftaran.sidang.status') }}" class="flex items-center justify-between rounded-2xl border border-slate-200 bg-white px-4 py-3 transition hover:border-primary-300 hover:bg-primary-50">
-                        <span class="font-medium text-slate-800">{{ $mahasiswa->isJalurPublikasi() ? 'Evaluasi Publikasi' : 'Sidang' }}</span>
+                        <span class="font-medium text-slate-800">{{ $mahasiswa->isJalurPublikasi() ? 'Sidang Publikasi' : 'Sidang' }}</span>
                         <span class="text-sm text-slate-500">Tahap akhir</span>
                     </a>
                     <a href="{{ route('mahasiswa.jadwal.index') }}" class="flex items-center justify-between rounded-2xl border border-slate-200 bg-white px-4 py-3 transition hover:border-primary-300 hover:bg-primary-50">

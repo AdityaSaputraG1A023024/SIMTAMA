@@ -46,6 +46,10 @@
                             <p class="mt-1 text-sm font-medium text-gray-900">{{ $user->kbk?->nama ?? 'Belum ditetapkan' }}</p>
                         </div>
                         <div>
+                            <label class="text-xs font-semibold uppercase tracking-wide text-gray-500">Kualifikasi</label>
+                            <p class="mt-1 text-sm font-medium text-gray-900">{{ $user->kualifikasiLabel() }}</p>
+                        </div>
+                        <div>
                             <label class="text-xs font-semibold uppercase tracking-wide text-gray-500">Status Akun</label>
                             <p class="mt-1">
                                 <span class="inline-flex items-center rounded-full px-2.5 py-1 text-xs font-semibold uppercase tracking-wide ring-1 ring-inset {{ $user->is_active ? 'bg-green-100 text-green-700 ring-green-200' : 'bg-gray-100 text-gray-700 ring-gray-200' }}">

@@ -2,7 +2,6 @@
 
 namespace Tests\Feature\Dosen;
 
-use App\Models\BerkasMahasiswa;
 use App\Models\HasilTahap;
 use App\Models\JadwalPendaftaran;
 use App\Models\KBK;
@@ -11,10 +10,12 @@ use App\Models\PenilaianTahap;
 use App\Models\User;
 use App\Models\UsulanSkripsi;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\Concerns\MemenuhiPrasyaratTahap;
 use Tests\TestCase;
 
 class PenilaianTahapSidangTest extends TestCase
 {
+    use MemenuhiPrasyaratTahap;
     use RefreshDatabase;
 
     public function test_admin_schedule_creation_generates_four_sidang_evaluators(): void
@@ -30,7 +31,7 @@ class PenilaianTahapSidangTest extends TestCase
             'status' => JadwalPendaftaran::STATUS_DONE,
         ])->assertRedirect(route('admin.penjadwalan.sidang.index'));
 
-        $jadwal = JadwalPendaftaran::query()->firstOrFail();
+        $jadwal = JadwalPendaftaran::query()->where('jenis', 'sidang')->firstOrFail();
         $penilaian = PenilaianTahap::query()
             ->where('created_from_jadwal_id', $jadwal->id)
             ->get();
@@ -64,7 +65,7 @@ class PenilaianTahapSidangTest extends TestCase
 
         $this->actingAs($context['penguji_1'])
             ->post(route('dosen.hasil-tahap.store', ['tahap' => 'sidang', 'usulan' => $context['usulan']]), [
-                'status' => 'lulus',
+                'keputusan' => 'minor',
                 'catatan' => '',
             ])
             ->assertSessionHasErrors('penilaian');
@@ -73,7 +74,7 @@ class PenilaianTahapSidangTest extends TestCase
     public function test_sidang_conflict_requires_decision_note_and_failed_first_attempt_locks_old_jadwal(): void
     {
         $context = $this->createScheduledSidangContext();
-        $jadwal = JadwalPendaftaran::query()->firstOrFail();
+        $jadwal = JadwalPendaftaran::query()->where('jenis', 'sidang')->firstOrFail();
 
         foreach ([
             [$context['pembimbing_utama'], 'lulus'],
@@ -91,14 +92,14 @@ class PenilaianTahapSidangTest extends TestCase
 
         $this->actingAs($context['penguji_1'])
             ->post(route('dosen.hasil-tahap.store', ['tahap' => 'sidang', 'usulan' => $context['usulan']]), [
-                'status' => 'gagal',
+                'keputusan' => 'ulang',
                 'catatan' => '',
             ])
             ->assertSessionHasErrors('catatan');
 
         $this->actingAs($context['penguji_1'])
             ->post(route('dosen.hasil-tahap.store', ['tahap' => 'sidang', 'usulan' => $context['usulan']]), [
-                'status' => 'gagal',
+                'keputusan' => 'ulang',
                 'catatan' => 'Keputusan sidang percobaan pertama',
             ])
             ->assertRedirect();
@@ -129,7 +130,7 @@ class PenilaianTahapSidangTest extends TestCase
     {
         $admin = User::factory()->create(['role' => 'admin']);
         $context = $this->createScheduledSidangContext();
-        $jadwalPertama = JadwalPendaftaran::query()->firstOrFail();
+        $jadwalPertama = JadwalPendaftaran::query()->where('jenis', 'sidang')->firstOrFail();
 
         foreach ([
             [$context['pembimbing_utama'], 'lulus'],
@@ -147,15 +148,18 @@ class PenilaianTahapSidangTest extends TestCase
 
         $this->actingAs($context['penguji_1'])
             ->post(route('dosen.hasil-tahap.store', ['tahap' => 'sidang', 'usulan' => $context['usulan'], 'jadwal' => $jadwalPertama->id]), [
-                'status' => 'gagal',
+                'keputusan' => 'ulang',
                 'catatan' => 'Keputusan sidang percobaan pertama',
             ])
             ->assertRedirect();
 
         $this->actingAs($admin)
-            ->get(route('admin.penjadwalan.sidang.index'))
-            ->assertOk()
-            ->assertSee('Jadwalkan Ulang');
+            ->get(route('admin.penjadwalan.sidang.edit', $context['mahasiswa']))
+            ->assertForbidden();
+
+        $this->setujuiSemuaBerkas($context['usulan'], 'sidang');
+
+        $this->get(route('admin.penjadwalan.sidang.index'))->assertOk()->assertSee($context['mahasiswa']->npm);
 
         $this->actingAs($admin)->post(route('admin.penjadwalan.sidang.update', $context['mahasiswa']), [
             'tanggal' => '2026-05-17',
@@ -165,7 +169,7 @@ class PenilaianTahapSidangTest extends TestCase
             'status' => JadwalPendaftaran::STATUS_DONE,
         ])->assertRedirect(route('admin.penjadwalan.sidang.index'));
 
-        $this->assertDatabaseCount('jadwal_pendaftaran', 2);
+        $this->assertSame(2, JadwalPendaftaran::query()->where('jenis', 'sidang')->count());
         $this->assertDatabaseHas('jadwal_pendaftaran', [
             'id' => $jadwalPertama->id,
             'attempt_ke' => 1,
@@ -181,10 +185,10 @@ class PenilaianTahapSidangTest extends TestCase
         $this->assertSame(8, PenilaianTahap::query()->count());
     }
 
-    public function test_mahasiswa_status_shows_waiting_for_sidang_reschedule_after_failed_first_attempt(): void
+    public function test_mahasiswa_diminta_mendaftar_kembali_setelah_sidang_ulang(): void
     {
         $context = $this->createScheduledSidangContext();
-        $jadwal = JadwalPendaftaran::query()->firstOrFail();
+        $jadwal = JadwalPendaftaran::query()->where('jenis', 'sidang')->firstOrFail();
 
         foreach ([
             [$context['pembimbing_utama'], 'lulus'],
@@ -202,7 +206,7 @@ class PenilaianTahapSidangTest extends TestCase
 
         $this->actingAs($context['penguji_1'])
             ->post(route('dosen.hasil-tahap.store', ['tahap' => 'sidang', 'usulan' => $context['usulan'], 'jadwal' => $jadwal->id]), [
-                'status' => 'gagal',
+                'keputusan' => 'ulang',
                 'catatan' => 'Keputusan sidang percobaan pertama',
             ])
             ->assertRedirect();
@@ -210,7 +214,7 @@ class PenilaianTahapSidangTest extends TestCase
         $this->actingAs($context['usulan']->mahasiswa->user)
             ->get(route('mahasiswa.pendaftaran.sidang.status'))
             ->assertOk()
-            ->assertSee('Menunggu Jadwal Ulang')
+            ->assertSee('Daftar kembali dengan mengunggah ulang semua berkas')
             ->assertSee('percobaan ke-1', false);
     }
 
@@ -218,7 +222,7 @@ class PenilaianTahapSidangTest extends TestCase
     {
         $admin = User::factory()->create(['role' => 'admin']);
         $context = $this->createScheduledSidangContext();
-        $jadwalPertama = JadwalPendaftaran::query()->firstOrFail();
+        $jadwalPertama = JadwalPendaftaran::query()->where('jenis', 'sidang')->firstOrFail();
 
         foreach ([
             [$context['pembimbing_utama'], 'lulus'],
@@ -236,11 +240,12 @@ class PenilaianTahapSidangTest extends TestCase
 
         $this->actingAs($context['penguji_1'])
             ->post(route('dosen.hasil-tahap.store', ['tahap' => 'sidang', 'usulan' => $context['usulan'], 'jadwal' => $jadwalPertama->id]), [
-                'status' => 'gagal',
+                'keputusan' => 'ulang',
                 'catatan' => 'Keputusan sidang percobaan pertama',
             ])
             ->assertRedirect();
 
+        $this->setujuiSemuaBerkas($context['usulan'], 'sidang');
         $this->actingAs($admin)->post(route('admin.penjadwalan.sidang.update', $context['mahasiswa']), [
             'tanggal' => '2026-05-17',
             'jam_mulai' => '09:00',
@@ -310,17 +315,7 @@ class PenilaianTahapSidangTest extends TestCase
             'penguji_2_id' => $penguji2->id,
         ]);
 
-        BerkasMahasiswa::create([
-            'mahasiswa_id' => $mahasiswa->id,
-            'usulan_skripsi_id' => $usulan->id,
-            'jenis_berkas' => 'sidang',
-            'nama_berkas' => 'Berkas Sidang',
-            'file_path' => 'sidang/test.pdf',
-            'file_name' => 'test.pdf',
-            'file_size' => 512,
-            'status' => 'approved',
-            'uploaded_at' => now(),
-        ]);
+        $this->penuhiPrasyarat($usulan, 'sidang');
 
         return [
             'mahasiswa' => $mahasiswa,

@@ -38,26 +38,12 @@
             </div>
         @endif
 
-        @if($latestSidangResult)
-            <div class="rounded-lg border {{ $latestSidangResult->status === 'gagal' ? 'border-rose-200 bg-rose-50 text-rose-800' : 'border-emerald-200 bg-emerald-50 text-emerald-800' }} px-4 py-3 text-sm">
-                <p class="font-semibold">Hasil Sidang Terakhir</p>
-                <p class="mt-1">
-                    Status: <strong>{{ strtoupper($latestSidangResult->status) }}</strong>
-                    @if($latestSidangResult->percobaan_ke)
-                        pada percobaan ke-{{ $latestSidangResult->percobaan_ke }}
-                    @endif
-                </p>
-                @if($latestSidangResult->catatan)
-                    <p class="mt-2">{{ $latestSidangResult->catatan }}</p>
-                @endif
-            </div>
-        @endif
+        @include('mahasiswa.pendaftaran.partials.hasil-terakhir', ['hasil' => $hasilTerakhir])
 
-        @if($waitingRetakeSchedule)
-            <div class="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
-                <p class="font-semibold">Menunggu Jadwal Ulang</p>
-                <p class="mt-1">Hasil sidang percobaan pertama sudah tersedia. Silakan tunggu admin membuat jadwal sidang ulang untuk percobaan berikutnya.</p>
-            </div>
+        @if($finalStatus !== 'approved')
+            <p class="app-alert-info">
+                Ajukan surat permohonan sidang kepada Koordinator Prodi (Lampiran 19) paling lambat {{ config('skripsi.surat_koorprodi_hari_sebelum') }} hari sebelum mendaftar.
+            </p>
         @endif
 
         <div class="grid gap-4 md:grid-cols-3">
@@ -87,11 +73,7 @@
             <div class="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
                 <p class="text-xs font-semibold uppercase tracking-wide text-gray-500">Periode Sidang</p>
                 <p class="mt-2 text-sm text-gray-700">
-                    @if($periode && $periode->tanggal_mulai && $periode->tanggal_selesai)
-                        {{ $periode->tanggal_mulai->translatedFormat('d M Y') }} - {{ $periode->tanggal_selesai->translatedFormat('d M Y') }}
-                    @else
-                        Belum diatur
-                    @endif
+                    {{ $periode?->rentangLabel() ?? 'Belum diatur' }}
                 </p>
                 <p class="mt-1 text-sm text-gray-600">
                     {{ ($periode && $periode->isCurrentlyOpen()) ? 'Sedang dibuka' : 'Belum dibuka' }}
@@ -132,7 +114,7 @@
                                         @elseif(($item?->status) === 'rejected') bg-red-100 text-red-700 ring-red-200
                                         @elseif(($item?->status) === 'pending') bg-amber-100 text-amber-700 ring-amber-200
                                         @else bg-gray-100 text-gray-700 ring-gray-200 @endif">
-                                        {{ $item?->status ?? 'belum ada' }}
+                                        {{ $item?->status ?? ($requirement->wajib ? 'belum ada' : 'opsional') }}
                                     </span>
                                 </td>
                                 <td class="px-4 py-3 text-sm text-gray-700">{{ $item?->catatan_admin ?? '-' }}</td>

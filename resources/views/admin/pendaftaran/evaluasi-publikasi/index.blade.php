@@ -1,6 +1,6 @@
 @extends('layouts.sidebar')
 
-@section('pageTitle', 'Validasi Evaluasi Publikasi')
+@section('pageTitle', 'Validasi Sidang Publikasi')
 
 @section('navigation')
     @include('admin.partials.navigation')
@@ -13,8 +13,8 @@
 @section('content')
     <div class="space-y-6">
         <div>
-            <h2 class="text-2xl font-bold text-gray-900">Validasi Evaluasi Publikasi</h2>
-            <p class="mt-1 text-gray-600">Daftar mahasiswa yang sudah mengajukan evaluasi publikasi.</p>
+            <h2 class="text-2xl font-bold text-gray-900">Validasi Sidang Publikasi</h2>
+            <p class="mt-1 text-gray-600">Daftar mahasiswa yang sudah mengajukan sidang publikasi.</p>
         </div>
 
         <div class="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
@@ -116,7 +116,7 @@
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="9" class="px-4 py-8 text-center text-sm text-gray-500">Belum ada pengajuan evaluasi publikasi.</td>
+                                <td colspan="9" class="px-4 py-8 text-center text-sm text-gray-500">Belum ada pengajuan sidang publikasi.</td>
                             </tr>
                         @endforelse
                     </tbody>

@@ -11,7 +11,7 @@
         'sempro' => 'Sempro',
         'semhas' => 'Semhas',
         'sidang' => 'Sidang',
-        'evaluasi_publikasi' => 'Evaluasi Publikasi',
+        'evaluasi_publikasi' => 'Sidang Publikasi',
     ];
 @endphp
 
@@ -37,6 +37,13 @@
                 ← Kembali ke Jadwal
             </a>
         </div>
+
+        @if($jadwal->status === \App\Models\JadwalPendaftaran::STATUS_DONE && $jadwal->tanggal)
+            <p class="app-alert-info">
+                Serahkan {{ config('skripsi.naskah_cetak.rangkap') }} rangkap naskah cetak kepada pembimbing dan penguji paling lambat
+                <strong>{{ $jadwal->tanggal->copy()->subDays(config('skripsi.naskah_cetak.hari_sebelum'))->locale('id')->translatedFormat('l, d F Y') }}</strong>.
+            </p>
+        @endif
 
         <!-- DETAIL -->
         <div class="bg-white border border-gray-200 rounded-2xl shadow-sm overflow-hidden">

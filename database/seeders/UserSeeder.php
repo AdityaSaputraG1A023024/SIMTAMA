@@ -219,6 +219,13 @@ class UserSeeder extends Seeder
                 'profile_completed' => $account['profile_completed'] ?? true,
             ];
 
+            if (in_array($account['role'], ['dosen', 'koordinator'], true)) {
+                // Kualifikasi contoh, bukan data kepegawaian. Admin mengisi yang sebenarnya lewat Edit Dosen.
+                $userAttributes['jabatan_akademik'] = 'lektor';
+                $userAttributes['pendidikan_terakhir'] = str_contains($account['name'], 'Ph.D') ? 'S3' : 'S2';
+                $userAttributes['homebase_informatika'] = true;
+            }
+
             if (isset($account['kbk'])) {
                 $userAttributes['kbk_id'] = $kbkIds->get($account['kbk']);
             }

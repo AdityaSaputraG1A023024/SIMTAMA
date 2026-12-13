@@ -3,7 +3,9 @@
 namespace Tests\Feature;
 
 use App\Models\Mahasiswa;
+use App\Services\PrasyaratTahapService;
 use Database\Seeders\DatabaseSeeder;
+use Database\Seeders\DemoAkademikSeeder;
 use Database\Seeders\ScenarioSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -115,6 +117,8 @@ class ScenarioSeederTest extends TestCase
             ->count();
         $this->assertGreaterThan(0, $semproBerkas);
 
+        $this->assertNull(app(PrasyaratTahapService::class)->alasanBelumSiapDijadwalkan($mhs3, $usulan, 'sempro'));
+
         // No jadwal created yet
         $jadwal = $usulan->jadwalPendaftaran()->count();
         $this->assertEquals(0, $jadwal);
@@ -163,6 +167,17 @@ class ScenarioSeederTest extends TestCase
         $newUsulan = $mhs4->usulanSkripsi()->where('status', 'draft')->where('is_active', true)->first();
         $this->assertNotNull($newUsulan);
         $this->assertTrue($newUsulan->is_active);
+    }
+
+    public function test_data_demo_memenuhi_prasyarat_tahap_yang_dijadwalkan(): void
+    {
+        $this->seed(DatabaseSeeder::class);
+        $this->seed(DemoAkademikSeeder::class);
+        [$budi, $ani] = Mahasiswa::orderBy('id')->limit(2)->get();
+        $prasyarat = app(PrasyaratTahapService::class);
+
+        $this->assertNull($prasyarat->alasanBelumSiapDijadwalkan($budi, $budi->latestActiveUsulan(), 'sempro'));
+        $this->assertNull($prasyarat->alasanBelumSiapDijadwalkan($ani, $ani->latestActiveUsulan(), 'evaluasi_publikasi'));
     }
 
     private function seedScenarioData(): void

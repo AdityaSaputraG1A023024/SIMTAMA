@@ -30,14 +30,14 @@
                             <tr class="align-top hover:bg-slate-50">
                                 <td class="px-4 py-3 text-sm text-slate-700">
                                     {{ $service->stageLabel($hasil->tahap) }}
-                                    @if(in_array($hasil->tahap, ['sidang', 'evaluasi_publikasi'], true) && $hasil->percobaan_ke)
+                                    @if($hasil->percobaan_ke)
                                         <p class="mt-1 text-xs text-slate-500">Percobaan ke-{{ $hasil->percobaan_ke }}</p>
                                     @endif
                                 </td>
                                 <td class="px-4 py-3 text-sm font-medium text-slate-900">{{ $hasil->usulanSkripsi?->judul ?? '-' }}</td>
                                 <td class="px-4 py-3 text-sm">
                                     <span class="inline-flex items-center rounded-full px-2.5 py-1 text-xs font-semibold uppercase tracking-wide ring-1 ring-inset {{ $hasil->status === 'lulus' ? 'bg-emerald-100 text-emerald-700 ring-emerald-200' : 'bg-rose-100 text-rose-700 ring-rose-200' }}">
-                                        {{ $hasil->status }}
+                                        {{ $hasil->keputusanLabel() }}
                                     </span>
                                 </td>
                                 <td class="px-4 py-3 text-sm text-slate-700">{{ $hasil->created_at?->locale('id')->translatedFormat('d M Y H:i') ?? '-' }} WIB</td>

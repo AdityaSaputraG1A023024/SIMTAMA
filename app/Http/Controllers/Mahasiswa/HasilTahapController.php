@@ -4,16 +4,17 @@ namespace App\Http\Controllers\Mahasiswa;
 
 use App\Http\Controllers\Controller;
 use App\Models\HasilTahap;
-use App\Models\JadwalPendaftaran;
 use App\Services\PenilaianTahapService;
+use App\Services\RevisiTahapService;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
 class HasilTahapController extends Controller
 {
-    public function __construct(private readonly PenilaianTahapService $service)
-    {
-    }
+    public function __construct(
+        private readonly PenilaianTahapService $service,
+        private readonly RevisiTahapService $revisiService,
+    ) {}
 
     public function index(Request $request): View
     {
@@ -44,23 +45,13 @@ class HasilTahapController extends Controller
             'usulanSkripsi.mahasiswa.user',
             'usulanSkripsi.penguji1',
             'usulanSkripsi.penguji2',
-            'usulanSkripsi.penilaianTahap.dosen',
             'penentu',
+            'revisi.persetujuan',
         ]);
 
         abort_if($hasilTahap->usulanSkripsi?->mahasiswa_id !== $mahasiswa->id, 403);
 
-        $jadwal = JadwalPendaftaran::query()
-            ->with('penilaianTahap.dosen')
-            ->where('usulan_skripsi_id', $hasilTahap->usulan_skripsi_id)
-            ->where('jenis', $hasilTahap->tahap)
-            ->when(
-                in_array($hasilTahap->tahap, ['sidang', 'evaluasi_publikasi'], true) && $hasilTahap->percobaan_ke,
-                fn ($query) => $query->where('attempt_ke', $hasilTahap->percobaan_ke),
-                fn ($query) => $query->latest('id')
-            )
-            ->latest('id')
-            ->first();
+        $jadwal = $hasilTahap->jadwal();
 
         $penilaianList = $jadwal
             ? $jadwal->penilaianTahap->sortBy('peran')->values()
@@ -69,6 +60,7 @@ class HasilTahapController extends Controller
         return view('mahasiswa.hasil-tahap.show', [
             'mahasiswa' => $mahasiswa,
             'hasilTahap' => $hasilTahap,
+            'bisaUnggahRevisi' => $this->revisiService->bisaDiunggah($hasilTahap),
             'penilaianList' => $penilaianList,
             'stageLabel' => $this->service->stageLabel($hasilTahap->tahap),
         ]);

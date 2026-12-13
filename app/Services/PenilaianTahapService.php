@@ -7,6 +7,7 @@ use App\Models\JadwalPendaftaran;
 use App\Models\PenilaianTahap;
 use App\Models\User;
 use App\Models\UsulanSkripsi;
+use App\Support\ActiveThesis;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
@@ -16,7 +17,7 @@ class PenilaianTahapService
 {
     public const TAHAP_OPTIONS = ['sempro', 'semhas', 'sidang', 'evaluasi_publikasi'];
     private const FOUR_EVALUATOR_STAGES = ['sempro', 'semhas', 'sidang', 'evaluasi_publikasi'];
-    private const RETRYABLE_TWO_ATTEMPT_STAGES = ['sidang', 'evaluasi_publikasi'];
+
     public function createAssignmentsFromJadwal(JadwalPendaftaran $jadwal): Collection
     {
         $jadwal->loadMissing('usulanSkripsi');
@@ -67,87 +68,53 @@ class PenilaianTahapService
             ->values();
     }
 
-    public function currentAttempt(UsulanSkripsi $usulan, string $tahap): ?int
-    {
-        $usulan->assertActive();
-
-        if (!in_array($tahap, self::RETRYABLE_TWO_ATTEMPT_STAGES, true)) {
-            return null;
-        }
-
-        $latestResult = HasilTahap::query()
-            ->where('usulan_skripsi_id', $usulan->id)
-            ->where('tahap', $tahap)
-            ->orderByDesc('percobaan_ke')
-            ->orderByDesc('id')
-            ->first();
-
-        if ($latestResult && $latestResult->status === 'lulus') {
-            return null;
-        }
-
-        $attempt = HasilTahap::query()
-            ->where('usulan_skripsi_id', $usulan->id)
-            ->where('tahap', $tahap)
-            ->count() + 1;
-
-        return $attempt > 2 ? null : $attempt;
-    }
-
-    public function attemptNumberForJadwal(JadwalPendaftaran $jadwal): ?int
-    {
-        if (!in_array($jadwal->jenis, self::RETRYABLE_TWO_ATTEMPT_STAGES, true)) {
-            return null;
-        }
-
-        return $jadwal->attempt_ke ?: 1;
-    }
-
-    public function finalResult(UsulanSkripsi $usulan, string $tahap): ?HasilTahap
-    {
-        $usulan->assertActive();
-
-        return HasilTahap::query()
-            ->where('usulan_skripsi_id', $usulan->id)
-            ->where('tahap', $tahap)
-            ->orderByDesc('percobaan_ke')
-            ->orderByDesc('id')
-            ->first();
-    }
-
-    public function activeFinalResult(UsulanSkripsi $usulan, string $tahap): ?HasilTahap
+    /** Percobaan yang sedang berjalan: bertambah setiap kali hasil terakhir dinyatakan ulang. */
+    public function currentAttempt(UsulanSkripsi $usulan, string $tahap): int
     {
         $hasil = $this->finalResult($usulan, $tahap);
 
         if (!$hasil) {
-            return null;
+            return 1;
         }
 
-        if (in_array($tahap, self::RETRYABLE_TWO_ATTEMPT_STAGES, true) && $hasil->status === 'gagal' && $this->currentAttempt($usulan, $tahap) !== null) {
-            return null;
-        }
+        return $hasil->status === 'lulus' ? $hasil->percobaan_ke : $hasil->percobaan_ke + 1;
+    }
 
-        return $hasil;
+    /** Jadwal untuk percobaan yang sedang berjalan; dibuat pending bila belum ada. */
+    public function jadwalPercobaan(UsulanSkripsi $usulan, string $tahap): JadwalPendaftaran
+    {
+        $this->assertValidTahap($tahap);
+
+        return JadwalPendaftaran::query()->firstOrCreate(
+            [
+                'mahasiswa_id' => $usulan->mahasiswa_id,
+                'usulan_skripsi_id' => $usulan->id,
+                'jenis' => $tahap,
+                'attempt_ke' => $this->currentAttempt($usulan, $tahap),
+            ],
+            [
+                'status' => JadwalPendaftaran::STATUS_PENDING,
+                'pembimbing_utama' => $usulan->pembimbingUtama?->name,
+                'pembimbing_pendamping' => $usulan->pembimbingPendamping?->name,
+                'penguji_1' => $usulan->penguji1?->name,
+                'penguji_2' => $usulan->penguji2?->name,
+            ]
+        );
+    }
+
+    public function finalResult(UsulanSkripsi $usulan, string $tahap): ?HasilTahap
+    {
+        return ActiveThesis::latestStageResult($usulan, $tahap);
     }
 
     public function resultForJadwal(JadwalPendaftaran $jadwal): ?HasilTahap
     {
-        $jadwal->loadMissing('usulanSkripsi');
-
-        if (!$jadwal->usulanSkripsi) {
-            return null;
-        }
-
-        if (in_array($jadwal->jenis, self::RETRYABLE_TWO_ATTEMPT_STAGES, true)) {
-            return HasilTahap::query()
-                ->where('usulan_skripsi_id', $jadwal->usulan_skripsi_id)
-                ->where('tahap', $jadwal->jenis)
-                ->where('percobaan_ke', $this->attemptNumberForJadwal($jadwal))
-                ->latest('id')
-                ->first();
-        }
-
-        return $this->finalResult($jadwal->usulanSkripsi, $jadwal->jenis);
+        return HasilTahap::query()
+            ->where('usulan_skripsi_id', $jadwal->usulan_skripsi_id)
+            ->where('tahap', $jadwal->jenis)
+            ->where('percobaan_ke', $jadwal->attempt_ke)
+            ->latest('id')
+            ->first();
     }
 
     public function getAccessibleJadwal(UsulanSkripsi $usulan, string $tahap, User $dosen, ?int $jadwalId = null): JadwalPendaftaran
@@ -202,10 +169,6 @@ class PenilaianTahapService
 
             $penilaian->update($payload);
 
-            if ($tahap === 'semhas') {
-                $this->autoFinalizeSemhasIfReady($jadwal->fresh(), $dosen);
-            }
-
             $this->syncJadwalStatusPenilaian($jadwal->fresh());
 
             return $penilaian->fresh('dosen');
@@ -220,35 +183,8 @@ class PenilaianTahapService
             $jadwal = $this->getAccessibleJadwal($usulan, $tahap, $dosenUtama, $jadwalId);
 
             $penilaian = $this->getAssignmentsForJadwal($jadwal);
-            $currentAttempt = match (true) {
-                $tahap === 'sidang' => $this->attemptNumberForJadwal($jadwal),
-                in_array($tahap, self::RETRYABLE_TWO_ATTEMPT_STAGES, true) => $this->currentAttempt($usulan, $tahap),
-                default => null,
-            };
 
-            if (in_array($tahap, self::RETRYABLE_TWO_ATTEMPT_STAGES, true) && $currentAttempt === null) {
-                throw ValidationException::withMessages([
-                    'tahap' => 'Tahap ini tidak dapat difinalisasi lebih dari 2 percobaan.',
-                ]);
-            }
-
-            if (in_array($tahap, self::RETRYABLE_TWO_ATTEMPT_STAGES, true) && $currentAttempt > 2) {
-                throw ValidationException::withMessages([
-                    'tahap' => 'Tahap ini tidak dapat difinalisasi lebih dari 2 percobaan.',
-                ]);
-            }
-
-            if (!in_array($tahap, self::RETRYABLE_TWO_ATTEMPT_STAGES, true) && $this->finalResult($usulan, $tahap)) {
-                throw ValidationException::withMessages([
-                    'tahap' => 'Tahap ini sudah difinalisasi.',
-                ]);
-            }
-
-            if (in_array($tahap, self::RETRYABLE_TWO_ATTEMPT_STAGES, true) && HasilTahap::query()
-                ->where('usulan_skripsi_id', $usulan->id)
-                ->where('tahap', $tahap)
-                ->where('percobaan_ke', $currentAttempt)
-                ->exists()) {
+            if ($this->resultForJadwal($jadwal)) {
                 throw ValidationException::withMessages([
                     'tahap' => 'Percobaan tahap ini sudah difinalisasi.',
                 ]);
@@ -267,7 +203,7 @@ class PenilaianTahapService
             }
 
             $conflict = $this->hasConflict($penilaian, $tahap);
-            $status = $tahap === 'semhas' ? 'lulus' : $data['status'];
+            $keputusan = $data['keputusan'];
             $catatan = trim((string) ($data['catatan'] ?? ''));
 
             if ($conflict && $catatan === '') {
@@ -279,8 +215,10 @@ class PenilaianTahapService
             $hasil = HasilTahap::query()->create([
                 'usulan_skripsi_id' => $usulan->id,
                 'tahap' => $tahap,
-                'status' => $status,
-                'percobaan_ke' => in_array($tahap, self::RETRYABLE_TWO_ATTEMPT_STAGES, true) ? $currentAttempt : null,
+                'status' => $keputusan === HasilTahap::ULANG ? 'gagal' : 'lulus',
+                'keputusan' => $keputusan,
+                'batas_waktu' => ($jadwal->tanggal ?? today())->copy()->addMonthsNoOverflow(config("skripsi.batas_keputusan_bulan.{$keputusan}")),
+                'percobaan_ke' => $jadwal->attempt_ke,
                 'ditentukan_oleh' => $dosenUtama->id,
                 'catatan' => $catatan !== '' ? $catatan : null,
             ]);
@@ -289,25 +227,8 @@ class PenilaianTahapService
             $this->markJadwalPenilaianStatus($jadwal, JadwalPendaftaran::PENILAIAN_SELESAI);
             $jadwal->update(['status' => JadwalPendaftaran::STATUS_SCHEDULED]);
 
-            if ($tahap === 'sempro' && $status === 'gagal') {
-                $this->resetUsulan($usulan, "Sempro dinyatakan gagal.", 'sempro_gagal');
-            }
-
-            if (in_array($tahap, self::RETRYABLE_TWO_ATTEMPT_STAGES, true) && $status === 'gagal') {
-                if ($currentAttempt === 1 && $tahap !== 'sidang') {
-                    $this->resetPenilaianTahap($jadwal);
-                    $jadwal->update(['status' => JadwalPendaftaran::STATUS_DONE]);
-                }
-
-                if ($currentAttempt === 2) {
-                    $this->resetUsulan(
-                        $usulan,
-                        $tahap === 'sidang'
-                            ? "Sidang dinyatakan gagal pada percobaan ke-2."
-                            : "Evaluasi publikasi dinyatakan gagal pada percobaan ke-2.",
-                        $tahap === 'sidang' ? 'sidang_gagal_dua_kali' : 'evaluasi_publikasi_gagal_dua_kali'
-                    );
-                }
+            if ($keputusan === HasilTahap::ULANG) {
+                $this->mintaDaftarUlang($usulan, $tahap);
             }
 
             return $hasil->fresh('penentu');
@@ -349,21 +270,9 @@ class PenilaianTahapService
             abort(403, 'Penilaian sudah dikunci');
         }
 
-        if (!in_array($jadwal->jenis, self::RETRYABLE_TWO_ATTEMPT_STAGES, true) && $this->finalResult($jadwal->usulanSkripsi, $jadwal->jenis)) {
+        if ($this->resultForJadwal($jadwal)) {
             throw ValidationException::withMessages([
-                'penilaian' => 'Penilaian tidak dapat diubah karena tahap ini sudah difinalisasi.',
-            ]);
-        }
-
-        if ($jadwal->jenis === 'sidang' && $this->resultForJadwal($jadwal)) {
-            throw ValidationException::withMessages([
-                'penilaian' => 'Penilaian tahap ini tidak dapat diubah karena attempt ini sudah difinalisasi.',
-            ]);
-        }
-
-        if ($jadwal->jenis !== 'sidang' && in_array($jadwal->jenis, self::RETRYABLE_TWO_ATTEMPT_STAGES, true) && $this->currentAttempt($jadwal->usulanSkripsi, $jadwal->jenis) === null) {
-            throw ValidationException::withMessages([
-                'penilaian' => 'Penilaian tahap ini tidak dapat diubah karena dua percobaan sudah selesai.',
+                'penilaian' => 'Penilaian tidak dapat diubah karena percobaan ini sudah difinalisasi.',
             ]);
         }
     }
@@ -383,11 +292,21 @@ class PenilaianTahapService
     public function validationRulesForFinalisasi(string $tahap): array
     {
         return [
-            'status' => $tahap === 'semhas'
-                ? ['nullable']
-                : ['required', Rule::in(['lulus', 'gagal'])],
+            'keputusan' => ['required', Rule::in(array_keys(self::pilihanKeputusan($tahap)))],
             'catatan' => ['nullable', 'string', 'max:2000'],
         ];
+    }
+
+    /**
+     * Keputusan yang tersedia (Panduan subbab 2.9.3); Semhas tidak mengenal "ulang".
+     *
+     * @return array<string, string>
+     */
+    public static function pilihanKeputusan(string $tahap): array
+    {
+        return $tahap === 'semhas'
+            ? array_diff_key(HasilTahap::KEPUTUSAN, [HasilTahap::ULANG => true])
+            : HasilTahap::KEPUTUSAN;
     }
 
     public function stageLabel(string $tahap): string
@@ -396,84 +315,19 @@ class PenilaianTahapService
             'sempro' => 'Sempro',
             'semhas' => 'Semhas',
             'sidang' => 'Sidang',
-            'evaluasi_publikasi' => 'Evaluasi Publikasi',
+            'evaluasi_publikasi' => 'Sidang Publikasi',
             default => ucfirst(str_replace('_', ' ', $tahap)),
         };
     }
 
-    private function resetUsulan(UsulanSkripsi $usulan, string $reason, string $restartReasonCode): void
+    /** Hasil ulang berarti mahasiswa mendaftar lagi: semua berkas tahap harus diunggah dan divalidasi ulang. */
+    private function mintaDaftarUlang(UsulanSkripsi $usulan, string $tahap): void
     {
-        $usulan = UsulanSkripsi::query()
-            ->whereKey($usulan->id)
-            ->with('mahasiswa')
-            ->lockForUpdate()
-            ->firstOrFail();
-
-        UsulanSkripsi::query()
-            ->where('mahasiswa_id', $usulan->mahasiswa_id)
-            ->update(['is_active' => false]);
-
-        $usulan->update([
-            'status' => 'cancelled',
-            'is_active' => false,
-            'catatan_koordinator' => trim(($usulan->catatan_koordinator ? $usulan->catatan_koordinator . PHP_EOL : '') . $reason),
-            'restart_reason_code' => $restartReasonCode,
-            'restart_ready_at' => now(),
-            'restart_started_at' => null,
+        ActiveThesis::stageBerkasQuery($usulan, $tahap)->update([
+            'status' => BerkasRequirementService::STATUS_REJECTED,
+            'catatan_admin' => "{$this->stageLabel($tahap)} dinyatakan ulang. Unggah kembali berkas untuk pendaftaran berikutnya.",
+            'validated_at' => now(),
         ]);
-    }
-
-    private function resetPenilaianTahap(JadwalPendaftaran $jadwal): void
-    {
-        PenilaianTahap::query()
-            ->where('created_from_jadwal_id', $jadwal->id)
-            ->update([
-                'status' => null,
-                'catatan' => null,
-                'submitted_at' => null,
-                'is_locked' => false,
-            ]);
-
-        $this->markJadwalPenilaianStatus($jadwal, JadwalPendaftaran::PENILAIAN_BELUM_DINILAI);
-    }
-
-    private function autoFinalizeSemhasIfReady(JadwalPendaftaran $jadwal, User $actor): void
-    {
-        if ($jadwal->jenis !== 'semhas') {
-            return;
-        }
-
-        if (HasilTahap::query()
-            ->where('usulan_skripsi_id', $jadwal->usulan_skripsi_id)
-            ->where('tahap', 'semhas')
-            ->exists()) {
-            return;
-        }
-
-        $submittedCount = PenilaianTahap::query()
-            ->where('created_from_jadwal_id', $jadwal->id)
-            ->whereNotNull('submitted_at')
-            ->count();
-
-        if ($submittedCount !== $this->requiredEvaluatorCount('semhas')) {
-            return;
-        }
-
-        HasilTahap::query()->create([
-            'usulan_skripsi_id' => $jadwal->usulan_skripsi_id,
-            'tahap' => 'semhas',
-            'status' => 'lulus',
-            'percobaan_ke' => null,
-            'ditentukan_oleh' => $actor->id,
-            'catatan' => null,
-        ]);
-
-        $this->lockAssignments($jadwal);
-        $this->markJadwalPenilaianStatus($jadwal, JadwalPendaftaran::PENILAIAN_SELESAI);
-
-        if ($jadwal->status !== JadwalPendaftaran::STATUS_SCHEDULED) {
-            $jadwal->update(['status' => JadwalPendaftaran::STATUS_SCHEDULED]);
-        }
     }
 
     private function assertValidTahap(string $tahap): void
@@ -525,7 +379,7 @@ class PenilaianTahapService
 
     private function syncJadwalStatusPenilaian(JadwalPendaftaran $jadwal): void
     {
-        if ($this->activeFinalResult($jadwal->usulanSkripsi, $jadwal->jenis)) {
+        if ($this->resultForJadwal($jadwal)) {
             if ($jadwal->status !== JadwalPendaftaran::STATUS_SCHEDULED) {
                 $jadwal->update(['status' => JadwalPendaftaran::STATUS_SCHEDULED]);
             }

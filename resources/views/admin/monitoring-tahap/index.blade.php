@@ -12,7 +12,7 @@
         'sempro' => 'Sempro',
         'semhas' => 'Semhas',
         'sidang' => 'Sidang',
-        'evaluasi_publikasi' => 'Evaluasi Publikasi',
+        'evaluasi_publikasi' => 'Sidang Publikasi',
     ];
 @endphp
 
@@ -61,10 +61,10 @@
                     <tbody class="divide-y divide-slate-200 bg-white">
                         @forelse($jadwalList as $jadwal)
                             @php
-                                $penilaian = $jadwal->usulanSkripsi->penilaianTahap->where('tahap', $jadwal->jenis)->values();
-                                $hasil = $service->finalResult($jadwal->usulanSkripsi, $jadwal->jenis);
+                                $penilaian = $jadwal->penilaianTahap;
+                                $hasil = $service->resultForJadwal($jadwal);
                                 $submittedCount = $penilaian->whereNotNull('submitted_at')->count();
-                                $totalCount = max($penilaian->count(), 2);
+                                $totalCount = max($penilaian->count(), 4);
                             @endphp
                             <tr class="align-top hover:bg-slate-50">
                                 <td class="px-4 py-3">
@@ -74,8 +74,8 @@
                                 </td>
                                 <td class="px-4 py-3 text-sm text-slate-700">
                                     {{ $service->stageLabel($jadwal->jenis) }}
-                                    @if(in_array($hasil?->tahap, ['sidang', 'evaluasi_publikasi'], true) && $hasil->percobaan_ke)
-                                        <p class="mt-1 text-xs text-slate-500">Percobaan ke-{{ $hasil->percobaan_ke }}</p>
+                                    @if($jadwal->attempt_ke > 1)
+                                        <p class="mt-1 text-xs text-slate-500">Percobaan ke-{{ $jadwal->attempt_ke }}</p>
                                     @endif
                                 </td>
                                 <td class="px-4 py-3 text-sm text-slate-700">
@@ -83,7 +83,7 @@
                                     <p class="mt-1">{{ $jadwal->usulanSkripsi?->penguji2?->name ?? '-' }}</p>
                                 </td>
                                 <td class="px-4 py-3 text-sm text-slate-700">
-                                    <p>{{ $submittedCount }}/{{ $totalCount }} penguji sudah menilai</p>
+                                    <p>{{ $submittedCount }}/{{ $totalCount }} dosen sudah menilai</p>
                                     @if($submittedCount < $totalCount)
                                         <span class="mt-2 inline-flex items-center rounded-full bg-amber-100 px-2.5 py-1 text-xs font-semibold uppercase tracking-wide text-amber-700 ring-1 ring-inset ring-amber-200">
                                             Belum lengkap
@@ -97,7 +97,7 @@
                                 <td class="px-4 py-3 text-sm">
                                     @if($hasil)
                                         <span class="inline-flex items-center rounded-full px-2.5 py-1 text-xs font-semibold uppercase tracking-wide ring-1 ring-inset {{ $hasil->status === 'lulus' ? 'bg-emerald-100 text-emerald-700 ring-emerald-200' : 'bg-rose-100 text-rose-700 ring-rose-200' }}">
-                                            {{ $hasil->status }}
+                                            {{ $hasil->keputusanLabel() }}
                                         </span>
                                     @else
                                         <span class="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold uppercase tracking-wide text-slate-700 ring-1 ring-inset ring-slate-200">
@@ -115,6 +115,14 @@
                                         </a>
                                     @else
                                         <span class="text-slate-400">Belum tersedia</span>
+                                    @endif
+                                    @if($jadwal->bisaDicatatPelaksanaannya())
+                                        <a href="{{ route('admin.pelaksanaan.edit', $jadwal) }}" class="mt-3 block font-semibold text-blue-700 hover:underline">Catatan pelaksanaan</a>
+                                        @if(!$jadwal->pelaksanaan)
+                                            <p class="mt-1 text-xs text-slate-500">Belum diisi</p>
+                                        @elseif($jadwal->pelaksanaan->kekurangan())
+                                            <p class="mt-1 text-xs font-medium text-amber-700">Belum sesuai panduan</p>
+                                        @endif
                                     @endif
                                 </td>
                             </tr>

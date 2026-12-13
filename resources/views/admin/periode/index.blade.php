@@ -25,6 +25,7 @@
                     <p class="text-sm text-gray-500">
                         {{ $p->catatan ?: 'Tidak ada keterangan tambahan' }}
                     </p>
+                    <p class="mt-1 text-sm text-gray-600">{{ $p->rentangLabel() }}</p>
                 </div>
 
                 <!-- Status + Action -->
@@ -66,6 +67,17 @@
                 @method('PUT')
 
                 <input type="hidden" name="is_open" value="{{ $p->is_open ? '1' : '0' }}">
+
+                @if($p->bisaOtomatis())
+                    <label class="flex items-start gap-2 text-sm text-gray-700">
+                        <input type="hidden" name="otomatis" value="0">
+                        <input type="checkbox" name="otomatis" value="1" @checked($p->otomatis) class="mt-0.5 rounded border-gray-300 text-primary-600 focus:ring-primary-500">
+                        <span>
+                            Buka otomatis {{ config('skripsi.hari_kerja_pendaftaran') }} hari kerja pertama tiap bulan
+                            <span class="block text-xs text-gray-500">Tanggal di bawah diabaikan. Libur nasional tidak diperhitungkan; matikan pilihan ini dan isi tanggal bila bergeser.</span>
+                        </span>
+                    </label>
+                @endif
 
                 <!-- Grid Input -->
                 <div class="grid grid-cols-1 md:grid-cols-3 gap-5">

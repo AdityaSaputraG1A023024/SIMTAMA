@@ -142,6 +142,10 @@
                     <div class="app-alert-error">{{ session('error') }}</div>
                 @endif
 
+                @if (session('info'))
+                    <div class="app-alert-info">{{ session('info') }}</div>
+                @endif
+
                 @if (session('warning'))
                     <div class="app-alert-warning">{{ session('warning') }}</div>
                 @endif

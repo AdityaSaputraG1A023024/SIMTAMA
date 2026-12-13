@@ -4,11 +4,12 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\BerkasMahasiswa;
-use App\Models\JadwalPendaftaran;
 use App\Models\Mahasiswa;
 use App\Models\PersyaratanBerkas;
 use App\Models\UsulanSkripsi;
 use App\Services\BerkasRequirementService;
+use App\Services\PenilaianTahapService;
+use App\Services\PrasyaratTahapService;
 use App\Support\ActiveThesis;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -18,6 +19,8 @@ class PendaftaranSidangController extends Controller
 {
     public function __construct(
         private readonly BerkasRequirementService $berkasRequirementService,
+        private readonly PrasyaratTahapService $prasyaratTahapService,
+        private readonly PenilaianTahapService $penilaianTahapService,
     ) {
     }
 
@@ -75,12 +78,8 @@ class PendaftaranSidangController extends Controller
             });
         }
 
-        if ($statusFilter === 'approved') {
-            $query->havingRaw('sidang_pending = 0 AND sidang_rejected = 0 AND sidang_total > 0');
-        } elseif ($statusFilter === 'rejected') {
-            $query->havingRaw('sidang_rejected > 0');
-        } elseif ($statusFilter === 'pending') {
-            $query->havingRaw('sidang_pending > 0 AND sidang_rejected = 0');
+        if ($statusFilter !== 'all') {
+            $query->berkasTahapStatus('sidang', $statusFilter);
         }
 
         $allowedSort = [
@@ -180,29 +179,12 @@ class PendaftaranSidangController extends Controller
     private function ensureJadwalIfApproved(Mahasiswa $mahasiswa, UsulanSkripsi $usulan): void
     {
         ActiveThesis::guardActive($usulan);
-        if (!$this->berkasRequirementService->stageIsFullyApproved($usulan, PersyaratanBerkas::TAHAP_SIDANG)) {
+
+        if (!$this->prasyaratTahapService->siapDijadwalkan($mahasiswa, $usulan, PersyaratanBerkas::TAHAP_SIDANG)) {
             return;
         }
 
-        if (!ActiveThesis::hasFinalizedStage($usulan, 'semhas')) {
-            return;
-        }
-
-        JadwalPendaftaran::firstOrCreate(
-            [
-                'mahasiswa_id' => $mahasiswa->id,
-                'usulan_skripsi_id' => $usulan->id,
-                'jenis' => PersyaratanBerkas::TAHAP_SIDANG,
-            ],
-            [
-                'status' => 'pending',
-                'scheduled_at' => null,
-                'pembimbing_utama' => $usulan?->pembimbingUtama?->name,
-                'pembimbing_pendamping' => $usulan?->pembimbingPendamping?->name,
-                'penguji_1' => $usulan?->penguji1?->name,
-                'penguji_2' => $usulan?->penguji2?->name,
-            ]
-        );
+        $this->penilaianTahapService->jadwalPercobaan($usulan, PersyaratanBerkas::TAHAP_SIDANG);
     }
 
     private function resolveStatus(string $value): string

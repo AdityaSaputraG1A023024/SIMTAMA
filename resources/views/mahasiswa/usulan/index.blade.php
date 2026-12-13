@@ -172,6 +172,10 @@
                                 </div>
                             </div>
                         </div>
+
+                        @if($usulan->is_active || $usulan->gantiJudul->isNotEmpty())
+                            @include('mahasiswa.usulan.partials.ganti-judul', ['usulan' => $usulan])
+                        @endif
                     @endif
                 </div>
             </div>

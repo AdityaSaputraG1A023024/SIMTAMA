@@ -8,6 +8,7 @@ use App\Models\JadwalPendaftaran;
 use App\Models\Mahasiswa;
 use App\Models\UsulanSkripsi;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\Carbon;
 
 class ActiveThesis
 {
@@ -85,14 +86,30 @@ class ActiveThesis
         return 'approved';
     }
 
-    public static function hasFinalizedStage(UsulanSkripsi $usulan, string $tahap): bool
+    public static function latestStageResult(UsulanSkripsi $usulan, string $tahap): ?HasilTahap
     {
         self::guardActive($usulan);
 
         return HasilTahap::query()
             ->where('usulan_skripsi_id', $usulan->id)
             ->where('tahap', $tahap)
-            ->exists();
+            ->orderByDesc('percobaan_ke')
+            ->orderByDesc('id')
+            ->first();
+    }
+
+    /** Lulus berarti hasil terakhir tahap tersebut adalah lulus, bukan sekadar sudah difinalisasi. */
+    public static function hasPassedStage(UsulanSkripsi $usulan, string $tahap): bool
+    {
+        return self::latestStageResult($usulan, $tahap)?->status === 'lulus';
+    }
+
+    /** Tanggal pelaksanaan percobaan yang lulus, atau null bila belum lulus atau tidak tercatat. */
+    public static function tanggalPelaksanaan(UsulanSkripsi $usulan, string $tahap): ?Carbon
+    {
+        $hasil = self::latestStageResult($usulan, $tahap);
+
+        return $hasil?->status === 'lulus' ? $hasil->jadwal()?->tanggal : null;
     }
 
     public static function activeJadwalQuery(Mahasiswa $mahasiswa)
@@ -105,17 +122,5 @@ class ActiveThesis
                 fn ($query) => $query->where('usulan_skripsi_id', $activeUsulan->id),
                 fn ($query) => $query->whereRaw('1 = 0')
             );
-    }
-
-    public static function latestStageJadwal(UsulanSkripsi $usulan, string $jenis): ?JadwalPendaftaran
-    {
-        self::guardActive($usulan);
-
-        return JadwalPendaftaran::query()
-            ->where('usulan_skripsi_id', $usulan->id)
-            ->where('jenis', $jenis)
-            ->latest('tanggal')
-            ->latest('id')
-            ->first();
     }
 }

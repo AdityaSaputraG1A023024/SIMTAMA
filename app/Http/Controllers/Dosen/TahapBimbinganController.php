@@ -28,6 +28,7 @@ class TahapBimbinganController extends Controller
             'penguji2',
             'penilaianTahap.dosen',
             'hasilTahap.penentu',
+            'hasilTahap.revisi.persetujuan',
         ]);
         $stageOptions = $this->stageOptionsForJalur($usulan->jalur);
 
@@ -38,8 +39,9 @@ class TahapBimbinganController extends Controller
                 fn ($query) => $query->whereIn('jenis', $stageOptions),
                 fn ($query) => $query->whereRaw('1 = 0')
             )
+            ->orderBy('attempt_ke')
             ->get()
-            ->keyBy('jenis');
+            ->keyBy('jenis'); // Percobaan terbaru menimpa yang lama.
 
         return view('dosen.tahap-bimbingan.show', [
             'usulan' => $usulan,

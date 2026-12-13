@@ -67,7 +67,7 @@
                                         @if(($item?->status) === 'approved') bg-green-100 text-green-700 ring-green-200
                                         @elseif(($item?->status) === 'rejected') bg-red-100 text-red-700 ring-red-200
                                         @else bg-amber-100 text-amber-700 ring-amber-200 @endif">
-                                        {{ $item?->status ?? 'pending' }}
+                                        {{ $item?->status ?? ($requirement->wajib ? 'belum ada' : 'opsional') }}
                                     </span>
                                 </td>
                                 <td class="px-4 py-3 text-sm text-gray-700">{{ $item?->catatan_admin ?? '-' }}</td>
@@ -111,6 +111,8 @@
                 </table>
             </div>
         </div>
+
+        @include('admin.pendaftaran.partials.berkas-digital', ['tahap' => 'sempro'])
 
         @if($historyBerkas->isNotEmpty())
             <div class="rounded-xl border border-amber-200 bg-white shadow-sm">

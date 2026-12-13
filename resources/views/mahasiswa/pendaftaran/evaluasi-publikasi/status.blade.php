@@ -1,6 +1,6 @@
 @extends('layouts.sidebar')
 
-@section('pageTitle', 'Evaluasi Publikasi')
+@section('pageTitle', 'Sidang Publikasi')
 
 @section('navigation')
     @include('mahasiswa.partials.navigation', ['mahasiswa' => $mahasiswa])
@@ -14,8 +14,8 @@
     <div class="space-y-6">
         <div class="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
             <div>
-                <h2 class="text-2xl font-bold text-gray-900">Evaluasi Publikasi</h2>
-                <p class="mt-1 text-gray-600">Unggah {{ $requirements->count() }} requirement berkas aktif untuk evaluasi publikasi.</p>
+                <h2 class="text-2xl font-bold text-gray-900">Sidang Publikasi</h2>
+                <p class="mt-1 text-gray-600">Unggah {{ $requirements->count() }} requirement berkas aktif untuk sidang publikasi.</p>
             </div>
             @if($canSubmit)
                 <a href="{{ route('mahasiswa.pendaftaran.evaluasi-publikasi.create') }}" class="inline-flex items-center rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700">
@@ -38,6 +38,14 @@
             </div>
         @endif
 
+        @include('mahasiswa.pendaftaran.partials.hasil-terakhir', ['hasil' => $hasilTerakhir])
+
+        @if($finalStatus !== 'approved')
+            <p class="app-alert-info">
+                Ajukan surat permohonan sidang kepada Koordinator Prodi (Lampiran 19) paling lambat {{ config('skripsi.surat_koorprodi_hari_sebelum') }} hari sebelum mendaftar.
+            </p>
+        @endif
+
         <div class="grid gap-4 md:grid-cols-3">
             <div class="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
                 <p class="text-xs font-semibold uppercase tracking-wide text-gray-500">Status Pendaftaran</p>
@@ -52,24 +60,20 @@
                 </div>
                 <p class="mt-2 text-sm text-gray-600">
                     @if($finalStatus === 'approved')
-                        Semua berkas evaluasi publikasi sudah disetujui.
+                        Semua berkas sidang publikasi sudah disetujui.
                     @elseif($finalStatus === 'rejected')
                         Ada berkas yang ditolak. Silakan perbaiki dan ajukan ulang.
                     @elseif($finalStatus === 'pending')
                         Berkas sedang menunggu validasi admin.
                     @else
-                        Berkas evaluasi publikasi aktif belum lengkap diajukan.
+                        Berkas sidang publikasi aktif belum lengkap diajukan.
                     @endif
                 </p>
             </div>
             <div class="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
                 <p class="text-xs font-semibold uppercase tracking-wide text-gray-500">Periode Evaluasi</p>
                 <p class="mt-2 text-sm text-gray-700">
-                    @if($periode && $periode->tanggal_mulai && $periode->tanggal_selesai)
-                        {{ $periode->tanggal_mulai->translatedFormat('d M Y') }} - {{ $periode->tanggal_selesai->translatedFormat('d M Y') }}
-                    @else
-                        Belum diatur
-                    @endif
+                    {{ $periode?->rentangLabel() ?? 'Belum diatur' }}
                 </p>
                 <p class="mt-1 text-sm text-gray-600">
                     {{ ($periode && $periode->isCurrentlyOpen()) ? 'Sedang dibuka' : 'Belum dibuka' }}
@@ -110,7 +114,7 @@
                                         @elseif(($item?->status) === 'rejected') bg-red-100 text-red-700 ring-red-200
                                         @elseif(($item?->status) === 'pending') bg-amber-100 text-amber-700 ring-amber-200
                                         @else bg-gray-100 text-gray-700 ring-gray-200 @endif">
-                                        {{ $item?->status ?? 'belum ada' }}
+                                        {{ $item?->status ?? ($requirement->wajib ? 'belum ada' : 'opsional') }}
                                     </span>
                                 </td>
                                 <td class="px-4 py-3 text-sm text-gray-700">{{ $item?->catatan_admin ?? '-' }}</td>

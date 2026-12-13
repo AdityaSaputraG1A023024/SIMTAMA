@@ -71,6 +71,9 @@ class DosenKoordinatorController extends Controller
             'email' => $validated['email'],
             'phone' => $validated['phone'] ?? null,
             'role' => $validated['role'],
+            'jabatan_akademik' => $validated['jabatan_akademik'] ?? null,
+            'pendidikan_terakhir' => $validated['pendidikan_terakhir'] ?? null,
+            'homebase_informatika' => $request->boolean('homebase_informatika'),
             'password' => Hash::make($validated['password']),
             'is_active' => (bool) ($validated['is_active'] ?? false),
             'profile_completed' => $this->resolveProfileCompleted($validated),
@@ -115,6 +118,9 @@ class DosenKoordinatorController extends Controller
         $user->email = $validated['email'];
         $user->phone = $validated['phone'] ?? null;
         $user->role = $validated['role'];
+        $user->jabatan_akademik = $validated['jabatan_akademik'] ?? null;
+        $user->pendidikan_terakhir = $validated['pendidikan_terakhir'] ?? null;
+        $user->homebase_informatika = $request->boolean('homebase_informatika');
         // Handle avatar upload
         if ($request->hasFile('avatar')) {
             // Delete old avatar if exists
@@ -186,6 +192,9 @@ class DosenKoordinatorController extends Controller
             'avatar' => ['nullable', 'image', 'mimes:jpeg,png,jpg,gif', 'max:2048'],
             'role' => ['required', Rule::in(['dosen', 'koordinator'])],
             'is_active' => ['nullable', 'boolean'],
+            'jabatan_akademik' => ['nullable', Rule::in(array_keys(User::JABATAN_AKADEMIK))],
+            'pendidikan_terakhir' => ['nullable', Rule::in(['S2', 'S3'])],
+            'homebase_informatika' => ['nullable', 'boolean'],
         ];
 
         if ($user) {

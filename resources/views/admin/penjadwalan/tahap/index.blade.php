@@ -1,6 +1,6 @@
 @extends('layouts.sidebar')
 
-@section('pageTitle', 'Penjadwalan Sempro')
+@section('pageTitle', "Penjadwalan {$label}")
 
 @section('navigation')
     @include('admin.partials.navigation')
@@ -16,7 +16,7 @@
 @section('content')
     <div class="space-y-6">
         <div>
-            <h2 class="text-2xl font-bold text-gray-900">Penjadwalan Sempro</h2>
+            <h2 class="text-2xl font-bold text-gray-900">Penjadwalan {{ $label }}</h2>
         </div>
 
         <div class="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
@@ -66,12 +66,17 @@
                             <tr class="align-top hover:bg-gray-50">
                                 <td class="px-4 py-3 text-sm text-gray-700">{{ $loop->iteration }}</td>
                                 <td class="px-4 py-3 text-sm text-gray-700">
-                                    {{ $item->latest_sempro_uploaded_at ? \Illuminate\Support\Carbon::parse($item->latest_sempro_uploaded_at)->locale('id')->translatedFormat('l, d M Y') : 'Belum ditetapkan' }}
+                                    {{ $item->latest_uploaded_at ? \Illuminate\Support\Carbon::parse($item->latest_uploaded_at)->locale('id')->translatedFormat('l, d M Y') : 'Belum ditetapkan' }}
                                 </td>
                                 <td class="px-4 py-3 text-sm text-gray-900">{{ $item->user?->name }}</td>
                                 <td class="px-4 py-3 text-sm text-gray-700">{{ $item->npm }}</td>
                                 <td class="px-4 py-3 text-sm text-gray-700">{{ $jalurLabel }}</td>
-                                <td class="px-4 py-3 text-sm text-gray-700">{{ $jadwal?->tanggal?->locale('id')->translatedFormat('l, d M Y') ?? 'Belum ditetapkan' }}</td>
+                                <td class="px-4 py-3 text-sm text-gray-700">
+                                    {{ $jadwal?->tanggal?->locale('id')->translatedFormat('l, d M Y') ?? 'Belum ditetapkan' }}
+                                    @if($jadwal?->attempt_ke > 1)
+                                        <p class="mt-1 text-xs text-gray-500">Percobaan ke-{{ $jadwal->attempt_ke }}</p>
+                                    @endif
+                                </td>
                                 <td class="px-4 py-3 text-sm text-gray-700">
                                     @if($jadwal?->jam_mulai)
                                         {{ $jadwal->jam_mulai->format('H:i') }}{{ $jadwal->jam_selesai ? ' - ' . $jadwal->jam_selesai->format('H:i') : '' }}
@@ -86,9 +91,13 @@
                                     </span>
                                 </td>
                                 <td class="px-4 py-3 text-right text-sm">
-                                    <a href="{{ route('admin.penjadwalan.sempro.edit', $item) }}" class="text-blue-600 hover:underline">
-                                        {{ $status === 'pending' ? 'Atur Jadwal' : 'Edit Jadwal' }}
-                                    </a>
+                                    @if($status === \App\Models\JadwalPendaftaran::STATUS_SCHEDULED)
+                                        <span class="text-gray-500">Selesai</span>
+                                    @else
+                                        <a href="{{ route("admin.penjadwalan.{$slug}.edit", $item) }}" class="text-blue-600 hover:underline">
+                                            {{ $status === 'pending' ? 'Atur Jadwal' : 'Edit Jadwal' }}
+                                        </a>
+                                    @endif
                                 </td>
                             </tr>
                         @empty

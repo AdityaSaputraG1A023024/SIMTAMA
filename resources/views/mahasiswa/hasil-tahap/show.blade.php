@@ -12,7 +12,7 @@
             <div>
                 <h2 class="text-2xl font-bold text-slate-900">Hasil {{ $stageLabel }}</h2>
                 <p class="mt-1 text-sm text-slate-500">{{ $hasilTahap->usulanSkripsi?->judul ?? '-' }}</p>
-                @if(in_array($hasilTahap->tahap, ['sidang', 'evaluasi_publikasi'], true) && $hasilTahap->percobaan_ke)
+                @if($hasilTahap->percobaan_ke)
                     <p class="mt-1 text-sm font-medium text-sky-700">Percobaan ke-{{ $hasilTahap->percobaan_ke }}</p>
                 @endif
             </div>
@@ -60,7 +60,7 @@
                     <div>
                         <p class="text-xs font-semibold uppercase tracking-wide text-slate-500">Status</p>
                         <span class="mt-2 inline-flex items-center rounded-full px-2.5 py-1 text-xs font-semibold uppercase tracking-wide ring-1 ring-inset {{ $hasilTahap->status === 'lulus' ? 'bg-emerald-100 text-emerald-700 ring-emerald-200' : 'bg-rose-100 text-rose-700 ring-rose-200' }}">
-                            {{ $hasilTahap->status }}
+                            {{ $hasilTahap->keputusanLabel() }}
                         </span>
                     </div>
                     <div>
@@ -75,7 +75,27 @@
                         <p class="text-xs font-semibold uppercase tracking-wide text-slate-500">Catatan Akhir</p>
                         <p class="mt-1 text-sm leading-6 text-slate-700">{{ $hasilTahap->catatan ?: 'Tidak ada catatan tambahan.' }}</p>
                     </div>
+                    <div>
+                        @include('partials.revisi-tahap', ['hasil' => $hasilTahap])
+                    </div>
                 </div>
+
+                @if($bisaUnggahRevisi)
+                    <form method="POST" action="{{ route('mahasiswa.revisi.store', $hasilTahap) }}" enctype="multipart/form-data" class="mt-5 space-y-4 border-t border-slate-200 pt-5">
+                        @csrf
+                        <div>
+                            <label for="file" class="field-label">{{ $hasilTahap->revisi ? 'Unggah Perbaikan' : 'Unggah Revisi' }} (PDF, maks. 20 MB)</label>
+                            <input id="file" name="file" type="file" accept="application/pdf" required class="field-input">
+                            @error('file')<p class="mt-2 text-sm text-red-600">{{ $message }}</p>@enderror
+                        </div>
+                        <div>
+                            <label for="catatan" class="field-label">Ringkasan perubahan</label>
+                            <textarea id="catatan" name="catatan" rows="3" maxlength="2000" class="field-input">{{ old('catatan') }}</textarea>
+                            @error('catatan')<p class="mt-2 text-sm text-red-600">{{ $message }}</p>@enderror
+                        </div>
+                        <button class="btn-primary">Kirim Revisi</button>
+                    </form>
+                @endif
             </aside>
         </section>
     </div>

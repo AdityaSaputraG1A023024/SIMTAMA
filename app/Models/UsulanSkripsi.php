@@ -32,6 +32,7 @@ class UsulanSkripsi extends Model
         'penguji_2_id',
         'submitted_at',
         'approved_at',
+        'selesai_at',
         'team_assigned_at',
         'team_updated_at',
         'rejected_at',
@@ -40,6 +41,7 @@ class UsulanSkripsi extends Model
     protected $casts = [
         'submitted_at' => 'datetime',
         'approved_at' => 'datetime',
+        'selesai_at' => 'datetime',
         'team_assigned_at' => 'datetime',
         'team_updated_at' => 'datetime',
         'rejected_at' => 'datetime',
@@ -216,6 +218,16 @@ class UsulanSkripsi extends Model
         return !$this->is_active;
     }
 
+    public function berkasAkhir()
+    {
+        return $this->hasMany(BerkasAkhir::class);
+    }
+
+    public function gantiJudul()
+    {
+        return $this->hasMany(GantiJudul::class)->latest('id');
+    }
+
     public function assertActive(): void
     {
         if ($this->isInactive()) {
@@ -237,7 +249,7 @@ class UsulanSkripsi extends Model
             'pindah_jalur_disetujui' => 'Perubahan jalur sudah disetujui. Anda perlu memulai ulang usulan dari awal pada jalur baru.',
             'sempro_gagal' => 'Sempro dinyatakan gagal. Anda perlu memulai ulang usulan dari awal.',
             'sidang_gagal_dua_kali' => 'Sidang dinyatakan gagal dua kali. Anda perlu memulai ulang usulan dari awal.',
-            'evaluasi_publikasi_gagal_dua_kali' => 'Evaluasi publikasi dinyatakan gagal dua kali. Anda perlu memulai ulang usulan dari awal.',
+            'evaluasi_publikasi_gagal_dua_kali' => 'Sidang publikasi dinyatakan gagal dua kali. Anda perlu memulai ulang usulan dari awal.',
             default => null,
         };
     }

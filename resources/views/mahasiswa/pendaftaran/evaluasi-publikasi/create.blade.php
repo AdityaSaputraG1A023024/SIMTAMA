@@ -1,6 +1,6 @@
 @extends('layouts.sidebar')
 
-@section('pageTitle', 'Ajukan Evaluasi Publikasi')
+@section('pageTitle', 'Ajukan Sidang Publikasi')
 
 @section('navigation')
     @include('mahasiswa.partials.navigation', ['mahasiswa' => $mahasiswa])
@@ -9,7 +9,7 @@
 @section('content')
     <div class="space-y-6">
         <div>
-            <h2 class="text-2xl font-bold text-gray-900">Ajukan Evaluasi Publikasi</h2>
+            <h2 class="text-2xl font-bold text-gray-900">Ajukan Sidang Publikasi</h2>
             <p class="mt-1 text-gray-600">Lengkapi {{ $requirements->count() }} requirement berkas aktif dalam format PDF.</p>
         </div>
 

@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Mahasiswa;
 
 use App\Http\Controllers\Controller;
 use App\Models\Bimbingan;
+use App\Services\PrasyaratTahapService;
 use App\Support\ActiveThesis;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -13,7 +14,7 @@ use Illuminate\View\View;
 
 class BimbinganController extends Controller
 {
-    public function index(Request $request): View
+    public function index(Request $request, PrasyaratTahapService $prasyaratTahapService): View
     {
         $mahasiswa = $request->user()->mahasiswa;
         $usulan = $mahasiswa->latestApprovedUsulanWithTeam();
@@ -61,7 +62,13 @@ class BimbinganController extends Controller
             ->paginate($perPage)
             ->withQueryString();
 
+        $tahapBerikutnya = $usulan ? $prasyaratTahapService->tahapBerikutnya($usulan) : null;
+
         return view('mahasiswa.bimbingan.index', [
+            'progres' => $tahapBerikutnya ? [
+                'tahap' => $prasyaratTahapService->label($tahapBerikutnya),
+                'jumlah' => $prasyaratTahapService->hitungBimbingan($usulan, $tahapBerikutnya),
+            ] : null,
             'mahasiswa' => $mahasiswa,
             'usulan' => $usulan,
             'bimbinganList' => $bimbinganList,

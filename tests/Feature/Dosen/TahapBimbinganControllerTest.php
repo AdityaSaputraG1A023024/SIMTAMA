@@ -28,7 +28,7 @@ class TahapBimbinganControllerTest extends TestCase
         $response->assertSee('Sempro');
         $response->assertSee('Semhas');
         $response->assertSee('Sidang');
-        $response->assertDontSee('Evaluasi Publikasi');
+        $response->assertDontSee('Sidang Publikasi');
     }
 
     public function test_publikasi_usulan_only_shows_sempro_and_evaluasi_publikasi(): void
@@ -41,9 +41,9 @@ class TahapBimbinganControllerTest extends TestCase
         $response->assertOk();
         $response->assertSee('Jalur Publikasi');
         $response->assertSee('Sempro');
-        $response->assertSee('Evaluasi Publikasi');
+        $response->assertSee('Sidang Publikasi');
         $response->assertDontSee('Semhas');
-        $response->assertDontSee('Sidang');
+        $this->assertDoesNotMatchRegularExpression('/>\s*Sidang\s*</', $response->getContent());
     }
 
     public function test_only_assigned_pembimbing_can_access_tahap_bimbingan_page(): void

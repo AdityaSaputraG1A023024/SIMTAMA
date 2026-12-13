@@ -3,18 +3,25 @@
 namespace App\Http\Controllers\Mahasiswa;
 
 use App\Http\Controllers\Controller;
-use App\Models\BerkasMahasiswa;
 use App\Models\JadwalPendaftaran;
 use App\Models\Mahasiswa;
 use App\Models\ResetUsulanRequest;
 use App\Models\User;
 use App\Models\UsulanSkripsi;
+use App\Services\PrasyaratTahapService;
+use App\Services\ProgresSkripsiService;
 use App\Support\ActiveThesis;
-use Illuminate\Database\Eloquent\Model;
 use Carbon\Carbon;
 
 class DashboardController extends Controller
 {
+    private const SLUG_TAHAP = ['evaluasi_publikasi' => 'evaluasi-publikasi'];
+
+    public function __construct(
+        private readonly ProgresSkripsiService $progres,
+        private readonly PrasyaratTahapService $prasyarat,
+    ) {}
+
     public function index()
     {
         /** @var User $user */
@@ -48,15 +55,6 @@ class DashboardController extends Controller
             ? Carbon::parse((string) $nextJadwalDate)->locale('id')->translatedFormat('d M Y')
             : 'Belum tersedia';
 
-        /** @var Model $berkasSummary */
-        $berkasSummary = BerkasMahasiswa::query()
-            ->when($usulanAktif, fn ($query) => $query->where('usulan_skripsi_id', $usulanAktif->id), fn ($query) => $query->whereRaw('1 = 0'))
-            ->selectRaw("SUM(CASE WHEN jenis_berkas = 'sempro' THEN 1 ELSE 0 END) as sempro_count")
-            ->selectRaw("SUM(CASE WHEN jenis_berkas = 'semhas' THEN 1 ELSE 0 END) as semhas_count")
-            ->selectRaw("SUM(CASE WHEN jenis_berkas = 'sidang' THEN 1 ELSE 0 END) as sidang_count")
-            ->selectRaw("SUM(CASE WHEN jenis_berkas = 'evaluasi_publikasi' THEN 1 ELSE 0 END) as evaluasi_count")
-            ->first();
-
         $dashboardCards = [
             [
                 'label' => 'Status Usulan',
@@ -78,7 +76,8 @@ class DashboardController extends Controller
             ],
         ];
 
-        $progressSteps = $this->buildProgressSteps($mahasiswa, $usulanAktif, $bimbinganApproved, $upcomingJadwal->count(), $berkasSummary);
+        $progressSteps = $this->buildProgressSteps($mahasiswa, $usulanAktif);
+        $kompre = $this->progres->kompre($mahasiswa);
         $nextAction = $this->buildNextAction($mahasiswa, $usulanAktif);
 
         return view('mahasiswa.dashboard', compact(
@@ -90,6 +89,7 @@ class DashboardController extends Controller
             'upcomingJadwal',
             'dashboardCards',
             'progressSteps',
+            'kompre',
             'nextAction'
         ));
     }
@@ -117,24 +117,11 @@ class DashboardController extends Controller
         };
     }
 
-    private function buildProgressSteps(
-        Mahasiswa $mahasiswa,
-        ?UsulanSkripsi $usulanAktif,
-        int $bimbinganApproved,
-        int $upcomingJadwalCount,
-        Model $berkasSummary
-    ): array
+    private function buildProgressSteps(Mahasiswa $mahasiswa, ?UsulanSkripsi $usulanAktif): array
     {
         $eligibilityDone = $mahasiswa->isEligibleForTa();
         $jalurDone = $mahasiswa->hasSelectedJalur();
-        $usulanStatus = $usulanAktif ? $usulanAktif->status : null;
-        $usulanApproved = $usulanAktif ? $usulanAktif->isApproved() : false;
-        $jalurPublikasi = $mahasiswa->isJalurPublikasi();
-
-        $semproReady = ($berkasSummary?->sempro_count ?? 0) > 0;
-        $semhasReady = ($berkasSummary?->semhas_count ?? 0) > 0;
-        $sidangReady = ($berkasSummary?->sidang_count ?? 0) > 0;
-        $evaluasiReady = ($berkasSummary?->evaluasi_count ?? 0) > 0;
+        $usulanStatus = $usulanAktif?->status;
 
         return [
             [
@@ -171,49 +158,8 @@ class DashboardController extends Controller
                     default => $jalurDone ? 'upcoming' : 'blocked',
                 },
             ],
-            [
-                'title' => 'Bimbingan',
-                'description' => $usulanApproved
-                    ? ($bimbinganApproved > 0
-                        ? "{$bimbinganApproved} bimbingan tervalidasi."
-                        : 'Mulai bimbingan.')
-                    : 'Menunggu usulan disetujui.',
-                'state' => $usulanApproved
-                    ? ($bimbinganApproved > 0 ? 'done' : 'current')
-                    : 'upcoming',
-            ],
-            [
-                'title' => 'Sempro',
-                'description' => $semproReady
-                    ? 'Berkas sudah diajukan.'
-                    : 'Belum diajukan.',
-                'state' => $semproReady ? 'done' : ($usulanApproved ? 'current' : 'upcoming'),
-            ],
-            [
-                'title' => 'Semhas',
-                'description' => $semhasReady
-                    ? 'Berkas sudah diajukan.'
-                    : 'Belum diajukan.',
-                'state' => $semhasReady ? 'done' : 'upcoming',
-            ],
-            [
-                'title' => $jalurPublikasi ? 'Evaluasi Publikasi' : 'Sidang',
-                'description' => $jalurPublikasi
-                    ? ($evaluasiReady
-                        ? 'Berkas sudah diajukan.'
-                        : 'Belum diajukan.')
-                    : ($sidangReady
-                        ? 'Berkas sudah diajukan.'
-                        : 'Belum diajukan.'),
-                'state' => ($jalurPublikasi ? $evaluasiReady : $sidangReady) ? 'done' : 'upcoming',
-            ],
-            [
-                'title' => $upcomingJadwalCount > 0 ? 'Jadwal Sudah Terbit' : 'Jadwal Belum Tersedia',
-                'description' => $upcomingJadwalCount > 0
-                    ? "{$upcomingJadwalCount} jadwal tersedia."
-                    : 'Menunggu penjadwalan.',
-                'state' => $upcomingJadwalCount > 0 ? 'current' : 'upcoming',
-            ],
+            ...array_values($this->progres->tahap($mahasiswa, $usulanAktif)),
+            $this->progres->administrasiAkhir($usulanAktif),
         ];
     }
 
@@ -289,17 +235,55 @@ class DashboardController extends Controller
         }
 
         if ($usulanAktif->isApproved()) {
-            return [
-                'label' => 'Lanjutkan Bimbingan',
-                'route' => route('mahasiswa.bimbingan.index'),
-                'helper' => 'Catat progres terbaru.',
-            ];
+            return $this->aksiTahap($mahasiswa, $usulanAktif);
         }
 
         return [
             'label' => 'Pantau Status Usulan',
             'route' => route('mahasiswa.usulan.index'),
             'helper' => 'Pantau status terbaru.',
+        ];
+    }
+
+    /** Langkah berikutnya setelah usulan disetujui, mengikuti tahap yang sedang berjalan. */
+    private function aksiTahap(Mahasiswa $mahasiswa, UsulanSkripsi $usulan): array
+    {
+        $tahap = $this->progres->tahap($mahasiswa, $usulan);
+        $perluRevisi = collect($tahap)->first(fn (array $item, string $kunci) => $item['state'] === 'warning'
+            && ActiveThesis::hasPassedStage($usulan, $kunci));
+
+        if ($perluRevisi) {
+            return [
+                'label' => 'Selesaikan Revisi',
+                'route' => route('mahasiswa.hasil-tahap.index'),
+                'helper' => "{$perluRevisi['title']}: {$perluRevisi['description']}",
+            ];
+        }
+
+        $berikutnya = $this->prasyarat->tahapBerikutnya($usulan);
+
+        if ($berikutnya === null) {
+            return [
+                'label' => 'Administrasi Akhir',
+                'route' => route('mahasiswa.administrasi-akhir.index'),
+                'helper' => $this->progres->administrasiAkhir($usulan)['description'],
+            ];
+        }
+
+        if ($tahap[$berikutnya]['syarat'] !== []) {
+            return [
+                'label' => 'Lanjutkan Bimbingan',
+                'route' => route('mahasiswa.bimbingan.index'),
+                'helper' => "Syarat {$tahap[$berikutnya]['title']} belum lengkap.",
+            ];
+        }
+
+        $slug = self::SLUG_TAHAP[$berikutnya] ?? $berikutnya;
+
+        return [
+            'label' => "Buka {$tahap[$berikutnya]['title']}",
+            'route' => route("mahasiswa.pendaftaran.{$slug}.status"),
+            'helper' => $tahap[$berikutnya]['description'],
         ];
     }
 }

@@ -133,6 +133,22 @@ class UsulanReviewWorkflow
             ]);
         }
 
+        $tidakLayak = collect([
+            'pembimbing_utama_id' => ['Pembimbing Utama', $pembimbingUtama],
+            'pembimbing_pendamping_id' => ['Pembimbing Pendamping', $pembimbingPendamping],
+            'penguji_1_id' => ['Penguji 1', $penguji1],
+            'penguji_2_id' => ['Penguji 2', $penguji2],
+        ])
+            // Anggota yang sudah menjabat peran ini tidak diperiksa ulang saat anggota lain diganti.
+            ->reject(fn (array $item, string $kolom) => $usulan->isApproved() && (int) $usulan->{$kolom} === $item[1]->id)
+            ->map(fn (array $item, string $kolom) => [$item, $item[1]->alasanTidakLayak($kolom)])
+            ->filter(fn (array $hasil) => $hasil[1] !== null)
+            ->map(fn (array $hasil) => "{$hasil[0][1]->name} tidak dapat menjadi {$hasil[0][0]}: {$hasil[1]}.");
+
+        if ($tidakLayak->isNotEmpty()) {
+            throw ValidationException::withMessages(['assignment' => $tidakLayak->implode(' ')]);
+        }
+
         if (!$usulan->isApproved() && !$usulan->reviews()->where('status_review', 'approved')->exists()) {
             throw ValidationException::withMessages([
                 'review' => 'Usulan belum memiliki hasil review approve dari dosen reviewer.',

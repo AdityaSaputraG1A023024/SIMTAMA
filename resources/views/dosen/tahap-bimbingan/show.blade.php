@@ -32,7 +32,7 @@
         @else
             @foreach($stageOptions as $stage)
                 @php
-                    $stagePenilaian = $usulan->penilaianTahap->where('tahap', $stage)->sortBy('peran')->values();
+                    $stagePenilaian = $usulan->penilaianTahap->where('created_from_jadwal_id', $jadwalMap->get($stage)?->id)->sortBy('peran')->values();
                     $hasil = $usulan->hasilTahap->where('tahap', $stage)->sortByDesc('percobaan_ke')->sortByDesc('id')->first();
                     $jadwal = $jadwalMap->get($stage);
                 @endphp
@@ -42,13 +42,13 @@
                             <div>
                                 <h3 class="text-base font-semibold text-slate-900">{{ $service->stageLabel($stage) }}</h3>
                                 <p class="mt-1 text-sm text-slate-500">
-                                    Jadwal: {{ $jadwal?->tanggal?->locale('id')->translatedFormat('d M Y') ?? 'Belum dijadwalkan' }}
+                                    Jadwal: {{ $jadwal?->tanggal?->locale('id')->translatedFormat('d M Y') ?? 'Belum dijadwalkan' }}{{ $jadwal?->attempt_ke > 1 ? " (percobaan ke-{$jadwal->attempt_ke})" : '' }}
                                 </p>
                             </div>
                             <div class="text-sm">
                                 @if($hasil)
                                     <span class="inline-flex items-center rounded-full px-2.5 py-1 text-xs font-semibold uppercase tracking-wide ring-1 ring-inset {{ $hasil->status === 'lulus' ? 'bg-emerald-100 text-emerald-700 ring-emerald-200' : 'bg-rose-100 text-rose-700 ring-rose-200' }}">
-                                        {{ $hasil->status }}
+                                        {{ $hasil->keputusanLabel() }}
                                     </span>
                                 @else
                                     <span class="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold uppercase tracking-wide text-slate-700 ring-1 ring-inset ring-slate-200">
@@ -83,12 +83,13 @@
                         <aside class="rounded-lg border border-slate-200 bg-slate-50 px-4 py-4">
                             <h4 class="text-sm font-semibold text-slate-900">Hasil Akhir</h4>
                             @if($hasil)
-                                <p class="mt-3 text-sm text-slate-700">Status: <strong>{{ $hasil->status }}</strong></p>
+                                <p class="mt-3 text-sm text-slate-700">Status: <strong>{{ $hasil->keputusanLabel() }}</strong></p>
                                 @if($hasil->percobaan_ke)
                                     <p class="mt-1 text-sm text-slate-700">Percobaan ke-{{ $hasil->percobaan_ke }}</p>
                                 @endif
                                 <p class="mt-1 text-sm text-slate-700">Diputuskan oleh {{ $hasil->penentu?->name ?? '-' }}</p>
                                 <p class="mt-3 text-sm leading-6 text-slate-600">{{ $hasil->catatan ?: 'Tidak ada catatan tambahan.' }}</p>
+                            @include('partials.revisi-tahap', ['hasil' => $hasil])
                             @else
                                 <p class="mt-3 text-sm text-slate-500">Belum ada hasil akhir untuk tahap ini.</p>
                             @endif

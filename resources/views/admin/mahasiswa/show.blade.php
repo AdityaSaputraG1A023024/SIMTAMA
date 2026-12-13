@@ -65,17 +65,8 @@
                 <h3 class="mb-2 text-lg font-semibold text-gray-900">Verifikasi Eligibility Tugas Akhir</h3>
                 @if($mahasiswa->eligible_checked_at && is_array($mahasiswa->eligibility_answers))
                     <p class="mb-4 text-sm text-gray-600">Pernyataan dikirim {{ $mahasiswa->eligible_checked_at->format('d-m-Y H:i') }}. Periksa data akademik mahasiswa sebelum memberi keputusan.</p>
-                    @php
-                        $eligibilityLabels = [
-                            'is_active_student' => 'Mahasiswa aktif',
-                            'passed_methodology_course' => 'Lulus Metodologi Penelitian minimal C',
-                            'minimum_gpa' => 'IPK minimal 2,75',
-                            'minimum_credits' => 'Menempuh minimal 120 SKS',
-                            'minimum_concentration_credits' => 'Mengambil minimal 12 SKS mata kuliah konsentrasi',
-                        ];
-                    @endphp
                     <dl class="mb-5 grid gap-3 md:grid-cols-2">
-                        @foreach($eligibilityLabels as $key => $label)
+                        @foreach(\App\Http\Requests\Mahasiswa\StoreEligibilityRequest::LABELS as $key => $label)
                             <div class="rounded-lg bg-gray-50 p-3">
                                 <dt class="text-xs font-semibold text-gray-500">{{ $label }}</dt>
                                 <dd class="mt-1 text-sm font-medium text-gray-900">{{ ucfirst($mahasiswa->eligibility_answers[$key] ?? 'Belum dijawab') }}</dd>
@@ -98,6 +89,8 @@
                     <p class="text-sm text-gray-600">Mahasiswa belum mengirim pernyataan eligibility.</p>
                 @endif
             </div>
+
+            @include('admin.mahasiswa.partials.data-akademik')
 
             <div class="rounded-xl border border-gray-200 bg-white p-6 shadow-sm">
                 <h3 class="text-lg font-semibold text-gray-900 mb-4">Data Pribadi</h3>

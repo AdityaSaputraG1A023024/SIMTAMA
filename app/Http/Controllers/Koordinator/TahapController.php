@@ -22,6 +22,7 @@ class TahapController extends Controller
             'penguji2',
             'penilaianTahap.dosen',
             'hasilTahap.penentu',
+            'hasilTahap.revisi.persetujuan',
         ]);
 
         $stageOptions = $this->stageOptionsForJalur($usulan->jalur);
@@ -29,8 +30,9 @@ class TahapController extends Controller
         $jadwalMap = JadwalPendaftaran::query()
             ->where('usulan_skripsi_id', $usulan->id)
             ->whereIn('jenis', $stageOptions)
+            ->orderBy('attempt_ke')
             ->get()
-            ->keyBy('jenis');
+            ->keyBy('jenis'); // Percobaan terbaru menimpa yang lama.
 
         return view('koordinator.tahap.show', [
             'usulan' => $usulan,

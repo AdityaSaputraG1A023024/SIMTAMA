@@ -4,11 +4,12 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\BerkasMahasiswa;
-use App\Models\JadwalPendaftaran;
 use App\Models\Mahasiswa;
 use App\Models\PersyaratanBerkas;
 use App\Models\UsulanSkripsi;
 use App\Services\BerkasRequirementService;
+use App\Services\PenilaianTahapService;
+use App\Services\PrasyaratTahapService;
 use App\Support\ActiveThesis;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -18,6 +19,8 @@ class PendaftaranEvaluasiPublikasiController extends Controller
 {
     public function __construct(
         private readonly BerkasRequirementService $berkasRequirementService,
+        private readonly PrasyaratTahapService $prasyaratTahapService,
+        private readonly PenilaianTahapService $penilaianTahapService,
     ) {
     }
 
@@ -75,12 +78,8 @@ class PendaftaranEvaluasiPublikasiController extends Controller
             });
         }
 
-        if ($statusFilter === 'approved') {
-            $query->havingRaw('evaluasi_pending = 0 AND evaluasi_rejected = 0 AND evaluasi_total > 0');
-        } elseif ($statusFilter === 'rejected') {
-            $query->havingRaw('evaluasi_rejected > 0');
-        } elseif ($statusFilter === 'pending') {
-            $query->havingRaw('evaluasi_pending > 0 AND evaluasi_rejected = 0');
+        if ($statusFilter !== 'all') {
+            $query->berkasTahapStatus('evaluasi_publikasi', $statusFilter);
         }
 
         $allowedSort = [
@@ -180,32 +179,12 @@ class PendaftaranEvaluasiPublikasiController extends Controller
     private function ensureJadwalIfApproved(Mahasiswa $mahasiswa, UsulanSkripsi $usulan): void
     {
         ActiveThesis::guardActive($usulan);
-        if (!$mahasiswa->isJalurPublikasi() || !ActiveThesis::hasFinalizedStage($usulan, 'sempro')) {
-            return;
-        }
-        if (!$this->berkasRequirementService->stageIsFullyApproved($usulan, PersyaratanBerkas::TAHAP_EVALUASI_PUBLIKASI)) {
+
+        if (!$this->prasyaratTahapService->siapDijadwalkan($mahasiswa, $usulan, PersyaratanBerkas::TAHAP_EVALUASI_PUBLIKASI)) {
             return;
         }
 
-        if (!$usulan->isApproved() || !$usulan->hasCompleteTeam()) {
-            return;
-        }
-
-        JadwalPendaftaran::firstOrCreate(
-            [
-                'mahasiswa_id' => $mahasiswa->id,
-                'usulan_skripsi_id' => $usulan->id,
-                'jenis' => PersyaratanBerkas::TAHAP_EVALUASI_PUBLIKASI,
-            ],
-            [
-                'status' => 'pending',
-                'scheduled_at' => null,
-                'pembimbing_utama' => $usulan?->pembimbingUtama?->name,
-                'pembimbing_pendamping' => $usulan?->pembimbingPendamping?->name,
-                'penguji_1' => $usulan?->penguji1?->name,
-                'penguji_2' => $usulan?->penguji2?->name,
-            ]
-        );
+        $this->penilaianTahapService->jadwalPercobaan($usulan, PersyaratanBerkas::TAHAP_EVALUASI_PUBLIKASI);
     }
 
     private function resolveStatus(string $value): string

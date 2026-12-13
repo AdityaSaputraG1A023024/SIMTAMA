@@ -2,7 +2,6 @@
 
 namespace Tests\Feature\Dosen;
 
-use App\Models\BerkasMahasiswa;
 use App\Models\HasilTahap;
 use App\Models\JadwalPendaftaran;
 use App\Models\KBK;
@@ -11,10 +10,12 @@ use App\Models\PenilaianTahap;
 use App\Models\User;
 use App\Models\UsulanSkripsi;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\Concerns\MemenuhiPrasyaratTahap;
 use Tests\TestCase;
 
 class PenilaianTahapSemhasTest extends TestCase
 {
+    use MemenuhiPrasyaratTahap;
     use RefreshDatabase;
 
     public function test_admin_schedule_creation_generates_four_semhas_evaluators(): void
@@ -30,7 +31,7 @@ class PenilaianTahapSemhasTest extends TestCase
             'status' => JadwalPendaftaran::STATUS_DONE,
         ])->assertRedirect(route('admin.penjadwalan.semhas.index'));
 
-        $jadwal = JadwalPendaftaran::query()->firstOrFail();
+        $jadwal = JadwalPendaftaran::query()->where('jenis', 'semhas')->firstOrFail();
         $penilaian = PenilaianTahap::query()
             ->where('created_from_jadwal_id', $jadwal->id)
             ->orderBy('id')
@@ -62,7 +63,7 @@ class PenilaianTahapSemhasTest extends TestCase
             ->assertRedirect();
 
         $this->assertDatabaseHas('penilaian_tahap', [
-            'created_from_jadwal_id' => JadwalPendaftaran::query()->firstOrFail()->id,
+            'created_from_jadwal_id' => JadwalPendaftaran::query()->where('jenis', 'semhas')->firstOrFail()->id,
             'dosen_id' => $context['pembimbing_utama']->id,
             'peran' => PenilaianTahap::ROLE_PEMBIMBING_UTAMA,
             'status' => null,
@@ -70,53 +71,32 @@ class PenilaianTahapSemhasTest extends TestCase
         ]);
     }
 
-    public function test_semhas_auto_finalizes_after_all_four_submit(): void
+    public function test_semhas_ditetapkan_penguji_satu_sebagai_minor_atau_major(): void
     {
         $context = $this->createScheduledSemhasContext();
+        $tetapkan = fn (string $dosen, string $keputusan) => $this->actingAs($context[$dosen])
+            ->post(route('dosen.hasil-tahap.store', ['tahap' => 'semhas', 'usulan' => $context['usulan']]), ['keputusan' => $keputusan]);
 
-        foreach ([
-            $context['pembimbing_utama'],
-            $context['pembimbing_pendamping'],
-            $context['penguji_2'],
-        ] as $dosen) {
-            $this->actingAs($dosen)
-                ->put(route('dosen.penilaian-tahap.update', ['tahap' => 'semhas', 'usulan' => $context['usulan']]), [
-                    'catatan' => 'Catatan ' . $dosen->name,
-                ])
+        $tetapkan('penguji_1', 'minor')->assertSessionHasErrors('penilaian');
+
+        foreach (['pembimbing_utama', 'pembimbing_pendamping', 'penguji_2', 'penguji_1'] as $peran) {
+            $this->actingAs($context[$peran])
+                ->put(route('dosen.penilaian-tahap.update', ['tahap' => 'semhas', 'usulan' => $context['usulan']]), ['catatan' => "Catatan {$peran}"])
                 ->assertRedirect();
         }
 
         $this->assertSame(0, HasilTahap::query()->where('tahap', 'semhas')->count());
-        $this->assertSame(0, PenilaianTahap::query()->where('is_locked', true)->count());
 
-        $this->actingAs($context['penguji_1'])
-            ->put(route('dosen.penilaian-tahap.update', ['tahap' => 'semhas', 'usulan' => $context['usulan']]), [
-                'catatan' => 'Catatan Penguji 1 Semhas',
-            ])
-            ->assertRedirect();
+        $tetapkan('penguji_1', 'ulang')->assertSessionHasErrors('keputusan');
+        $tetapkan('penguji_2', 'major')->assertSessionHasErrors('hasil');
+        $tetapkan('penguji_1', 'major')->assertSessionHasNoErrors()->assertRedirect();
 
-        $jadwal = JadwalPendaftaran::query()->firstOrFail()->fresh();
-
-        $this->assertDatabaseHas('hasil_tahap', [
-            'usulan_skripsi_id' => $context['usulan']->id,
-            'tahap' => 'semhas',
-            'status' => 'lulus',
-            'ditentukan_oleh' => $context['penguji_1']->id,
-        ]);
+        $hasil = HasilTahap::query()->where('tahap', 'semhas')->sole();
+        $jadwal = JadwalPendaftaran::query()->where('jenis', 'semhas')->sole();
+        $this->assertSame(['lulus', 'major', '2026-07-03'], [$hasil->status, $hasil->keputusan, $hasil->batas_waktu->toDateString()]);
         $this->assertSame(4, PenilaianTahap::query()->where('is_locked', true)->count());
         $this->assertSame(JadwalPendaftaran::PENILAIAN_SELESAI, $jadwal->status_penilaian);
         $this->assertSame(JadwalPendaftaran::STATUS_SCHEDULED, $jadwal->status);
-    }
-
-    public function test_semhas_manual_finalization_is_blocked_after_auto_flow(): void
-    {
-        $context = $this->createScheduledSemhasContext();
-
-        $this->actingAs($context['penguji_1'])
-            ->post(route('dosen.hasil-tahap.store', ['tahap' => 'semhas', 'usulan' => $context['usulan']]), [
-                'catatan' => 'Tidak boleh manual',
-            ])
-            ->assertForbidden();
     }
 
     private function createScheduledSemhasContext(): array
@@ -172,17 +152,7 @@ class PenilaianTahapSemhasTest extends TestCase
             'penguji_2_id' => $penguji2->id,
         ]);
 
-        BerkasMahasiswa::create([
-            'mahasiswa_id' => $mahasiswa->id,
-            'usulan_skripsi_id' => $usulan->id,
-            'jenis_berkas' => 'semhas',
-            'nama_berkas' => 'Berkas Semhas',
-            'file_path' => 'semhas/test.pdf',
-            'file_name' => 'test.pdf',
-            'file_size' => 512,
-            'status' => 'approved',
-            'uploaded_at' => now(),
-        ]);
+        $this->penuhiPrasyarat($usulan, 'semhas');
 
         return [
             'mahasiswa' => $mahasiswa,

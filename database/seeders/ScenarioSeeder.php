@@ -12,11 +12,14 @@ use App\Models\PenilaianTahap;
 use App\Models\PersyaratanBerkas;
 use App\Models\UsulanSkripsi;
 use App\Models\User;
+use Database\Seeders\Concerns\MelengkapiPrasyarat;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 
 class ScenarioSeeder extends Seeder
 {
+    use MelengkapiPrasyarat;
+
     /**
      * Run the database seeds.
      */
@@ -50,6 +53,10 @@ class ScenarioSeeder extends Seeder
             $kbkList[2] ?? KBK::first(),
             $kbkList[3] ?? KBK::first(),
         ];
+
+        foreach ([$mhs1, $mhs2, $mhs3, $mhs4] as $mahasiswa) {
+            $this->pilihJalur($mahasiswa, 'reguler');
+        }
 
         // Seed four deterministic scenarios
         $this->seedFailedSemproResetScenario($mhs1, $dosen1, $dosen2, $dosen3, $dosen4, $kbk1, $admin);
@@ -259,7 +266,7 @@ class ScenarioSeeder extends Seeder
      * Active approved usulan with full team assigned.
      * Attached approved sempro berkas.
      * No jadwal created yet.
-     * Optional: minimal bimbingan pointing to active usulan.
+     * Academic data and 10 approved bimbingan per pembimbing, as required by PrasyaratTahapService.
      */
     private function seedReadyForSchedulingScenario(
         Mahasiswa $mahasiswa,
@@ -303,17 +310,8 @@ class ScenarioSeeder extends Seeder
                 );
             }
 
-            // Optional: add minimal bimbingan for UI coverage
-            $this->createBimbingan(
-                usulan: $usulan,
-                mahasiswa: $mahasiswa,
-                dosen: $dosen1,
-                jenisPembimbing: 'PU',
-                topik: 'Perbaikan proposal berdasarkan masukan dosen PA',
-                tanggalBimbingan: now()->subDays(11),
-                hasilBimbingan: 'Proposal sudah siap untuk sempro. Tim sudah ditugaskan.',
-                status: 'approved'
-            );
+            $this->lengkapiDataAkademik($mahasiswa);
+            $this->lengkapiBimbingan($usulan, now());
 
             // Assert only this usulan is active
             $this->assertSingleActiveUsulan($mahasiswa);

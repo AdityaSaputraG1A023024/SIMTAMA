@@ -9,11 +9,17 @@ use App\Models\Periode;
 use App\Models\PersyaratanBerkas;
 use App\Models\User;
 use App\Models\UsulanSkripsi;
+use App\Services\BerkasRequirementService;
+use Database\Seeders\PersyaratanBerkasSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
+use Tests\Concerns\MemenuhiPrasyaratTahap;
 use Tests\TestCase;
 
 class ManajemenBerkasTest extends TestCase
 {
+    use MemenuhiPrasyaratTahap;
     use RefreshDatabase;
 
     public function test_admin_can_add_and_toggle_requirement_and_mahasiswa_form_follows_it(): void
@@ -26,7 +32,7 @@ class ManajemenBerkasTest extends TestCase
             ->get(route('admin.manajemen-berkas.index'))
             ->assertOk()
             ->assertSee('Manajemen Berkas')
-            ->assertSee('Rekomendasi Koordinator/PU/PP');
+            ->assertSee('Surat Rekomendasi Seminar Proposal');
 
         $this->actingAs($admin)
             ->post(route('admin.manajemen-berkas.store'), [
@@ -96,6 +102,44 @@ class ManajemenBerkasTest extends TestCase
             ->assertOk()
             ->assertSee('Histori Requirement Nonaktif')
             ->assertSee('Surat Khusus Lama');
+    }
+
+    public function test_daftar_bawaan_sesuai_tabel_panduan_tanpa_baris_ganda(): void
+    {
+        $daftar = fn (string $tahap, string $jalur) => app(BerkasRequirementService::class)->requirementsForStage($tahap, $jalur);
+
+        $this->seed(PersyaratanBerkasSeeder::class);
+
+        $this->assertSame([11, 12], [$daftar('sempro', 'reguler')->count(), $daftar('sempro', 'publikasi')->count()]);
+        $this->assertSame([9, 14, 17], [
+            $daftar('semhas', 'reguler')->count(),
+            $daftar('sidang', 'reguler')->count(),
+            $daftar('evaluasi_publikasi', 'publikasi')->count(),
+        ]);
+        $this->assertSame(['pernyataan_komitmen'], $daftar('sempro', 'publikasi')->pluck('kode')->diff($daftar('sempro', 'reguler')->pluck('kode'))->values()->all());
+        $this->assertSame(0, PersyaratanBerkas::query()->active()->where('nama', 'like', '%427%')->count());
+        $this->assertSame(2, PersyaratanBerkas::query()->active()->where('nama', 'like', '%430%')->count());
+    }
+
+    public function test_berkas_opsional_boleh_kosong_saat_mendaftar(): void
+    {
+        Storage::fake('public');
+        [, $mahasiswaUser, $mahasiswa] = $this->makeActors();
+        $mahasiswa->update(['jalur' => 'publikasi']);
+        $usulan = $this->createApprovedUsulan($mahasiswa, 'publikasi');
+        $this->penuhiPrasyarat($usulan, 'evaluasi_publikasi', denganBerkas: false);
+        $this->createPeriode('evaluasi_publikasi');
+
+        $service = app(BerkasRequirementService::class);
+        $berkas = $service->requirementsForStage('evaluasi_publikasi', 'publikasi')
+            ->mapWithKeys(fn ($item) => [$item->kode => UploadedFile::fake()->create("{$item->kode}.pdf", 10, 'application/pdf')]);
+        $kirim = fn (array $data) => $this->actingAs($mahasiswaUser)->post(route('mahasiswa.pendaftaran.evaluasi-publikasi.store'), $data);
+
+        $kirim($berkas->except(['bukti_apc', 'loa'])->all())->assertSessionHasErrors('loa')->assertSessionDoesntHaveErrors('bukti_apc');
+        $kirim($berkas->except('bukti_apc')->all())->assertSessionHasNoErrors()->assertSessionHas('success');
+
+        BerkasMahasiswa::query()->update(['status' => 'approved']);
+        $this->assertTrue($service->stageIsFullyApproved($usulan, 'evaluasi_publikasi'));
     }
 
     private function makeActors(): array

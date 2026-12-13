@@ -42,12 +42,12 @@ class FunctionalAuditFixesTest extends TestCase
         $this->actingAs($mahasiswaUser)
             ->post(route('mahasiswa.pendaftaran.semhas.store'))
             ->assertRedirect(route('mahasiswa.pendaftaran.semhas.status'))
-            ->assertSessionHas('error', 'Pendaftaran semhas hanya tersedia untuk mahasiswa jalur reguler.');
+            ->assertSessionHas('error', 'Pendaftaran Semhas hanya tersedia untuk mahasiswa jalur reguler.');
 
         $this->actingAs($mahasiswaUser)
             ->post(route('mahasiswa.pendaftaran.sidang.store'))
             ->assertRedirect(route('mahasiswa.pendaftaran.sidang.status'))
-            ->assertSessionHas('error', 'Pendaftaran sidang hanya tersedia untuk mahasiswa jalur reguler.');
+            ->assertSessionHas('error', 'Pendaftaran Sidang hanya tersedia untuk mahasiswa jalur reguler.');
     }
 
     public function test_mahasiswa_reguler_cannot_submit_evaluasi_publikasi(): void
@@ -71,7 +71,7 @@ class FunctionalAuditFixesTest extends TestCase
         $this->actingAs($mahasiswaUser)
             ->post(route('mahasiswa.pendaftaran.evaluasi-publikasi.store'))
             ->assertRedirect(route('mahasiswa.pendaftaran.evaluasi-publikasi.status'))
-            ->assertSessionHas('error', 'Pendaftaran evaluasi publikasi hanya tersedia untuk jalur publikasi.');
+            ->assertSessionHas('error', 'Pendaftaran Sidang Publikasi hanya tersedia untuk mahasiswa jalur publikasi.');
     }
 
     public function test_admin_validate_all_only_approves_pending_berkas(): void

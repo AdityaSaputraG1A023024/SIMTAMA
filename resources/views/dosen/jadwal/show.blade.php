@@ -11,7 +11,7 @@ $jenisLabels = [
 'sempro' => 'Sempro',
 'semhas' => 'Semhas',
 'sidang' => 'Sidang',
-'evaluasi_publikasi' => 'Evaluasi Publikasi',
+'evaluasi_publikasi' => 'Sidang Publikasi',
 ];
 
 $submittedCount = $penilaianList->whereNotNull('submitted_at')->count();
@@ -207,10 +207,10 @@ $statusAkhirClass = $hasil
                 <p class="text-xs font-medium text-gray-500 uppercase tracking-wide">Status Akhir</p>
                 <div class="mt-2">
                     <span class="inline-flex items-center rounded-full px-2.5 py-1 text-xs font-semibold uppercase tracking-wide ring-1 ring-inset {{ $statusAkhirClass }}">
-                        {{ $hasil ? $hasil->status : 'Belum Final' }}
+                        {{ $hasil ? $hasil->keputusanLabel() : 'Belum Final' }}
                     </span>
                 </div>
-                @if(in_array($jadwal->jenis, ['sidang', 'evaluasi_publikasi'], true) && $currentAttempt)
+                @if($currentAttempt)
                     <p class="mt-1 text-xs text-gray-500">Percobaan ke-{{ $currentAttempt }}</p>
                 @endif
             </div>

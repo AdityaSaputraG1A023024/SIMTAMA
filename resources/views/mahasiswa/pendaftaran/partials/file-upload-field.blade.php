@@ -9,7 +9,7 @@
             <label for="file-{{ $requirement->id }}" class="block text-sm font-semibold text-slate-800">
                 {{ $requirement->nama }}
             </label>
-            <p class="mt-1 text-xs text-slate-500">Unggah dalam format PDF, maksimal 10 MB.</p>
+            <p class="mt-1 text-xs text-slate-500">Unggah dalam format PDF, maksimal 10 MB.{{ $requirement->wajib ? '' : ' Boleh dikosongkan bila tidak ada.' }}</p>
 
             @if ($item)
                 <div class="mt-2 flex flex-wrap items-center gap-2 text-xs text-slate-600">

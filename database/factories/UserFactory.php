@@ -28,6 +28,10 @@ class UserFactory extends Factory
             'name' => fake()->name(),
             'email' => fake()->unique()->safeEmail(),
             'role' => 'mahasiswa',
+            // Dosen uji memenuhi syarat semua peran tim, kecuali ditimpa.
+            'jabatan_akademik' => fn (array $attributes) => $attributes['role'] === 'mahasiswa' ? null : 'lektor',
+            'pendidikan_terakhir' => fn (array $attributes) => $attributes['role'] === 'mahasiswa' ? null : 'S2',
+            'homebase_informatika' => fn (array $attributes) => $attributes['role'] !== 'mahasiswa',
             'email_verified_at' => now(),
             'password' => static::$password ??= Hash::make('password'),
             'is_active' => true,

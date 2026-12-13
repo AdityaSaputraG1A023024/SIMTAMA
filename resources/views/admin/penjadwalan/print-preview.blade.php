@@ -44,7 +44,7 @@
                 @endif
                 @if($grouped['sidang_evaluasi']->isNotEmpty())
                     <div class="rounded-lg border border-gray-200 p-4">
-                        <p class="text-sm font-semibold text-gray-900">Sidang + Evaluasi Publikasi</p>
+                        <p class="text-sm font-semibold text-gray-900">Sidang Reguler + Sidang Publikasi</p>
                         <p class="mt-1 text-sm text-gray-600">{{ $grouped['sidang_evaluasi']->count() }} baris akan masuk ke template sidang tanpa kolom Seminar.</p>
                     </div>
                 @endif
@@ -101,13 +101,13 @@
 
                 @if($grouped['sidang_evaluasi']->isNotEmpty())
                     <div>
-                        <label for="catatan_sidang_evaluasi" class="text-sm font-semibold text-gray-700">Catatan Tambahan Sidang + Evaluasi Publikasi</label>
+                        <label for="catatan_sidang_evaluasi" class="text-sm font-semibold text-gray-700">Catatan Tambahan Sidang Reguler + Sidang Publikasi</label>
                         <textarea
                             id="catatan_sidang_evaluasi"
                             name="catatan_sidang_evaluasi"
                             rows="5"
                             class="mt-2 w-full rounded-lg border-gray-300 text-sm focus:border-blue-500 focus:ring-blue-500"
-                            placeholder="Catatan khusus untuk section sidang dan evaluasi publikasi...">{{ old('catatan_sidang_evaluasi', $defaultCatatanTambahan) }}</textarea>
+                            placeholder="Catatan khusus untuk section sidang dan sidang publikasi...">{{ old('catatan_sidang_evaluasi', $defaultCatatanTambahan) }}</textarea>
                         @error('catatan_sidang_evaluasi')
                             <p class="mt-2 text-xs text-red-600">{{ $message }}</p>
                         @enderror

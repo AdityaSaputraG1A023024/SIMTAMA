@@ -20,6 +20,9 @@
         'slate' => 'bg-slate-100 text-slate-700 ring-slate-200',
     ];
 
+    $stateTones = ['done' => 'green', 'current' => 'blue', 'warning' => 'amber', 'blocked' => 'gray', 'upcoming' => 'gray'];
+    $stateLabels = ['done' => 'Selesai', 'current' => 'Berjalan', 'warning' => 'Perlu perbaikan', 'blocked' => 'Belum memenuhi', 'upcoming' => 'Belum dimulai'];
+
     $teamLabel = function ($usulan) {
         $parts = array_filter([
             $usulan->pembimbingUtama?->name ? 'PU: ' . $usulan->pembimbingUtama->name : null,
@@ -45,14 +48,14 @@
         ],
         'publikasi' => [
             'sempro' => 'Seminar Proposal',
-            'evaluasi_publikasi' => 'Evaluasi Publikasi',
+            'evaluasi_publikasi' => 'Sidang Publikasi',
         ],
     ];
 
     $progressLookup = $progressItems->keyBy('jenis');
     $visibleFlow = collect($flowMap[$mahasiswa->jalur] ?? []);
 
-    $visibleProgressItems = $visibleFlow->map(function (string $label, string $jenis) use ($progressLookup) {
+    $visibleProgressItems = $visibleFlow->map(function (string $label, string $jenis) use ($progressLookup, $progres) {
         $item = $progressLookup->get($jenis, [
             'label' => $label,
             'jenis' => $jenis,
@@ -67,30 +70,7 @@
             'jadwal' => null,
         ]);
 
-        $compactStatus = 'Belum dibuat';
-        $compactNote = 'Belum ada pengajuan berkas maupun jadwal untuk tahap ini.';
-
-        if ($item['jadwal']) {
-            $compactStatus = 'Sudah dijadwalkan';
-            $compactNote = trim(implode(' | ', array_filter([
-                $item['jadwal']->tanggal?->translatedFormat('d M Y'),
-                $item['jadwal']->jam_mulai?->format('H:i'),
-                $item['jadwal']->ruang,
-                $item['jadwal']->statusLabel(),
-            ])));
-        } elseif (($item['approved'] ?? 0) > 0) {
-            $compactStatus = 'Berkas disetujui';
-            $compactNote = 'Berkas tahap ini sudah disetujui dan menunggu tindak lanjut berikutnya.';
-        } elseif (($item['pending'] ?? 0) > 0) {
-            $compactStatus = 'Menunggu verifikasi';
-            $compactNote = 'Pengajuan sudah masuk dan sedang diverifikasi.';
-        } elseif (($item['rejected'] ?? 0) > 0) {
-            $compactStatus = 'Perlu revisi';
-            $compactNote = 'Ada pengajuan yang ditolak dan perlu diperbaiki mahasiswa.';
-        }
-
-        $item['compact_status'] = $compactStatus;
-        $item['compact_note'] = $compactNote;
+        $item['progres'] = $progres[$jenis];
 
         return $item;
     })->values();
@@ -244,12 +224,17 @@
                                         <p class="text-xs font-semibold uppercase tracking-[0.18em] text-slate-500">Tahap {{ $index + 1 }}</p>
                                         <h4 class="mt-2 text-lg font-semibold text-slate-900">{{ $item['label'] }}</h4>
                                     </div>
-                                    <span class="inline-flex items-center rounded-full px-2.5 py-1 text-xs font-semibold ring-1 ring-inset {{ $toneClasses[$item['tone']] ?? $toneClasses['gray'] }}">
-                                        {{ $item['compact_status'] }}
+                                    <span class="inline-flex items-center rounded-full px-2.5 py-1 text-xs font-semibold ring-1 ring-inset {{ $toneClasses[$stateTones[$item['progres']['state']]] }}">
+                                        {{ $stateLabels[$item['progres']['state']] }}
                                     </span>
                                 </div>
 
-                                <p class="mt-4 text-sm leading-6 text-slate-600">{{ $item['compact_note'] }}</p>
+                                <p class="mt-4 text-sm leading-6 text-slate-600">{{ $item['progres']['description'] }}</p>
+                                @if($item['progres']['syarat'] ?? [])
+                                    <ul class="mt-2 list-disc space-y-1 pl-5 text-sm leading-6">
+                                        @foreach($item['progres']['syarat'] as $alasan)<li>{{ $alasan }}</li>@endforeach
+                                    </ul>
+                                @endif
 
                                 <div class="mt-5 grid gap-3 sm:grid-cols-2">
                                     <div class="rounded-xl border border-slate-200 bg-white px-4 py-3">
@@ -268,6 +253,23 @@
                     @endforeach
                 </div>
             @endif
+
+            <div class="mt-4 grid gap-4 md:grid-cols-2">
+                @foreach([$kompre, $administrasiAkhir] as $item)
+                    <div class="rounded-2xl border border-slate-200 p-5">
+                        <div class="flex items-start justify-between gap-3">
+                            <h4 class="text-base font-semibold text-slate-900">{{ $item['title'] }}</h4>
+                            <span class="inline-flex items-center rounded-full px-2.5 py-1 text-xs font-semibold ring-1 ring-inset {{ $toneClasses[$stateTones[$item['state']]] }}">{{ $stateLabels[$item['state']] }}</span>
+                        </div>
+                        <p class="mt-2 text-sm leading-6 text-slate-600">{{ $item['description'] }}</p>
+                        @if($item['syarat'] ?? [])
+                            <ul class="mt-2 list-disc space-y-1 pl-5 text-sm leading-6">
+                                @foreach($item['syarat'] as $alasan)<li>{{ $alasan }}</li>@endforeach
+                            </ul>
+                        @endif
+                    </div>
+                @endforeach
+            </div>
         </div>
 
         <div class="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">

@@ -45,6 +45,11 @@ class JadwalPendaftaran extends Model
         'scheduled_at' => 'datetime',
     ];
 
+    protected static function booted(): void
+    {
+        static::creating(fn (self $jadwal) => $jadwal->attempt_ke ??= 1);
+    }
+
     public static function penilaianStatusOptions(): array
     {
         return [
@@ -136,13 +141,27 @@ class JadwalPendaftaran extends Model
         return $this->hasMany(PenilaianTahap::class, 'created_from_jadwal_id');
     }
 
+    public function pelaksanaan()
+    {
+        return $this->hasOne(PelaksanaanSeminar::class);
+    }
+
+    /** Sempro/Semhas yang harinya sudah tiba, sehingga catatan pelaksanaannya bisa diisi. */
+    public function bisaDicatatPelaksanaannya(): bool
+    {
+        return in_array($this->jenis, PelaksanaanSeminar::TAHAP, true)
+            && in_array($this->status, self::assessableStatuses(), true)
+            && $this->tanggal !== null
+            && $this->tanggal->lte(today());
+    }
+
     public function jenisLabel(): string
     {
         return match ($this->jenis) {
             'sempro' => 'Sempro',
             'semhas' => 'Semhas',
             'sidang' => 'Sidang',
-            'evaluasi_publikasi' => 'Evaluasi Publikasi',
+            'evaluasi_publikasi' => 'Sidang Publikasi',
             default => ucfirst(str_replace('_', ' ', $this->jenis ?? 'jadwal')),
         };
     }

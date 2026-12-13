@@ -138,9 +138,7 @@ class JadwalController extends Controller
         $myPenilaian = $penilaianList->firstWhere('dosen_id', $userId);
         $hasil = $this->penilaianTahapService->resultForJadwal($jadwal);
         $isUtama = $myPenilaian?->peran === PenilaianTahap::ROLE_PENGUJI_1;
-        $canOpenResult = $jadwal->jenis === 'semhas'
-            ? $hasil !== null
-            : $isUtama;
+        $canOpenResult = $isUtama || ($jadwal->jenis === 'semhas' && $hasil);
 
         return view('dosen.jadwal.show', [
             'jadwal' => $jadwal,
@@ -149,9 +147,7 @@ class JadwalController extends Controller
             'hasil' => $hasil,
             'canAssess' => in_array($jadwal->status, JadwalPendaftaran::assessableStatuses(), true),
             'canOpenResult' => $canOpenResult,
-            'currentAttempt' => $jadwal->jenis === 'sidang'
-                ? $this->penilaianTahapService->attemptNumberForJadwal($jadwal)
-                : $this->penilaianTahapService->currentAttempt($jadwal->usulanSkripsi, $jadwal->jenis),
+            'currentAttempt' => $jadwal->attempt_ke,
             'stageLabel' => $this->penilaianTahapService->stageLabel($jadwal->jenis),
         ]);
     }

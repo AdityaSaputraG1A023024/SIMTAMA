@@ -11,6 +11,14 @@ class User extends Authenticatable
 {
     use HasFactory, Notifiable;
 
+    /** Urut dari terendah. */
+    public const JABATAN_AKADEMIK = [
+        'asisten_ahli' => 'Asisten Ahli',
+        'lektor' => 'Lektor',
+        'lektor_kepala' => 'Lektor Kepala',
+        'guru_besar' => 'Guru Besar',
+    ];
+
     protected $fillable = [
         'username',
         'name',
@@ -18,6 +26,9 @@ class User extends Authenticatable
         'phone',
         'role',
         'kbk_id',
+        'jabatan_akademik',
+        'pendidikan_terakhir',
+        'homebase_informatika',
         'password',
         'avatar',
         'is_active',
@@ -35,6 +46,7 @@ class User extends Authenticatable
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
             'is_active' => 'boolean',
+            'homebase_informatika' => 'boolean',
             'profile_completed' => 'boolean',
         ];
     }
@@ -129,6 +141,37 @@ class User extends Authenticatable
     public function isAdmin()
     {
         return $this->role === 'admin';
+    }
+
+    /**
+     * Alasan dosen tidak memenuhi syarat sebuah peran tim (Panduan subbab 2.7), atau null bila memenuhi.
+     *
+     * @param string $kolomPeran Kolom tim pada usulan, misalnya pembimbing_utama_id.
+     */
+    public function alasanTidakLayak(string $kolomPeran): ?string
+    {
+        if (!$this->jabatan_akademik) {
+            return 'jabatan akademik belum diisi admin';
+        }
+
+        if (!in_array($kolomPeran, ['pembimbing_utama_id', 'penguji_1_id'], true)) {
+            return null;
+        }
+
+        return match (true) {
+            !$this->homebase_informatika => 'bukan homebase Informatika',
+            $this->jabatan_akademik === 'asisten_ahli' && $this->pendidikan_terakhir !== 'S3' => 'harus minimal Lektor, atau Asisten Ahli bergelar S3',
+            default => null,
+        };
+    }
+
+    public function kualifikasiLabel(): string
+    {
+        return collect([
+            self::JABATAN_AKADEMIK[$this->jabatan_akademik] ?? 'Jabatan belum diisi',
+            $this->pendidikan_terakhir,
+            $this->homebase_informatika ? null : 'luar homebase',
+        ])->filter()->implode(', ');
     }
 
     public function hasAvatar(): bool

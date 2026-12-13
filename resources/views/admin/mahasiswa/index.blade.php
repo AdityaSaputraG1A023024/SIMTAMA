@@ -43,6 +43,13 @@
                         <option value="inactive" @selected($filters['active'] === 'inactive')>Nonaktif</option>
                     </select>
                 </div>
+                <div class="w-full md:w-52">
+                    <label class="text-xs font-semibold uppercase tracking-wide text-gray-500">Eligibility</label>
+                    <select name="eligibility" class="w-full rounded-lg border-gray-300 text-sm focus:border-blue-500 focus:ring-blue-500">
+                        <option value="all" @selected($filters['eligibility'] !== 'menunggu')>Semua</option>
+                        <option value="menunggu" @selected($filters['eligibility'] === 'menunggu')>Menunggu verifikasi ({{ $jumlahMenunggu }})</option>
+                    </select>
+                </div>
                 <div class="w-full md:w-40">
                     <label class="text-xs font-semibold uppercase tracking-wide text-gray-500">Rows</label>
                     <select name="per_page" class="w-full rounded-lg border-gray-300 text-sm focus:border-blue-500 focus:ring-blue-500">
@@ -82,6 +89,9 @@
                                 <td class="px-4 py-3 text-sm text-gray-900">
                                     <div class="font-semibold">{{ $mahasiswa->user->name }}</div>
                                     <div class="text-xs text-gray-500">{{ $mahasiswa->user->email }}</div>
+                                    @if($mahasiswa->eligible_checked_at && !$mahasiswa->eligibility_verified_at)
+                                        <span class="mt-1 inline-flex rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800">Menunggu verifikasi eligibility</span>
+                                    @endif
                                 </td>
                                 <td class="px-4 py-3 text-sm text-gray-700">{{ $mahasiswa->npm }}</td>
                                 <td class="px-4 py-3 text-sm text-gray-700">{{ $mahasiswa->angkatan }}</td>

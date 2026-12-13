@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Mahasiswa\StoreEligibilityRequest;
 use App\Models\Mahasiswa;
 use App\Models\User;
 use Illuminate\Http\Request;
@@ -18,6 +19,7 @@ class MahasiswaController extends Controller
         $filters = [
             'search' => $request->get('search', ''),
             'active' => $request->get('active', 'all'),
+            'eligibility' => $request->get('eligibility', 'all'),
             'per_page' => (int) $request->get('per_page', 10),
         ];
 
@@ -48,6 +50,10 @@ class MahasiswaController extends Controller
             });
         }
 
+        if ($filters['eligibility'] === 'menunggu') {
+            $query->menungguVerifikasiEligibility();
+        }
+
         $mahasiswaList = $query
             ->orderBy('npm')
             ->paginate($filters['per_page'])
@@ -56,12 +62,13 @@ class MahasiswaController extends Controller
         return view('admin.mahasiswa.index', [
             'mahasiswaList' => $mahasiswaList,
             'filters' => $filters,
+            'jumlahMenunggu' => Mahasiswa::menungguVerifikasiEligibility()->count(),
         ]);
     }
 
     public function show(Mahasiswa $mahasiswa)
     {
-        $mahasiswa->load(['user', 'dosenPA']);
+        $mahasiswa->load(['user', 'dosenPA', 'dataAkademik.verifikator']);
 
         return view('admin.mahasiswa.show', [
             'mahasiswa' => $mahasiswa,
@@ -77,7 +84,10 @@ class MahasiswaController extends Controller
         abort_unless($mahasiswa->eligible_checked_at && is_array($mahasiswa->eligibility_answers), 422, 'Mahasiswa belum mengirim pernyataan eligibility.');
 
         $approved = (bool) $validated['is_eligible_ta'];
-        if ($approved && collect($mahasiswa->eligibility_answers)->contains(fn ($answer) => $answer !== 'ya')) {
+        $belumTerpenuhi = collect(array_keys(StoreEligibilityRequest::QUESTIONS))
+            ->contains(fn (string $field) => ($mahasiswa->eligibility_answers[$field] ?? null) !== 'ya');
+
+        if ($approved && $belumTerpenuhi) {
             return back()->withErrors(['is_eligible_ta' => 'Eligibility tidak dapat disetujui karena ada jawaban yang menyatakan syarat belum terpenuhi.']);
         }
 
@@ -90,6 +100,36 @@ class MahasiswaController extends Controller
         return back()->with('success', $approved
             ? 'Eligibility mahasiswa telah diverifikasi dan disetujui.'
             : 'Eligibility mahasiswa telah diverifikasi dan ditolak.');
+    }
+
+    public function simpanDataAkademik(Request $request, Mahasiswa $mahasiswa)
+    {
+        $validated = $request->validate([
+            'sks_lulus' => ['required', 'integer', 'between:0,200'],
+            'ipk' => ['required', 'numeric', 'between:0,4'],
+            'ada_nilai_d_e' => ['required', 'boolean'],
+            'nilai_metodologi' => ['nullable', Rule::in(config('skripsi.nilai_huruf'))],
+            'mk_skripsi_di_krs' => ['required', 'boolean'],
+            'mk_peminatan' => ['required', 'integer', 'between:0,50'],
+            'sks_peminatan' => ['required', 'integer', 'between:0,200', 'lte:sks_lulus'],
+        ], [], [
+            'sks_lulus' => 'SKS lulus',
+            'ipk' => 'IPK',
+            'ada_nilai_d_e' => 'nilai D/E',
+            'nilai_metodologi' => 'nilai Metodologi Penelitian',
+            'mk_skripsi_di_krs' => 'Mata Kuliah Skripsi di KRS',
+            'mk_peminatan' => 'jumlah mata kuliah peminatan',
+            'sks_peminatan' => 'SKS peminatan',
+        ]);
+
+        $mahasiswa->dataAkademik()->updateOrCreate([], [
+            ...$validated,
+            'nilai_metodologi' => $validated['nilai_metodologi'] ?? null,
+            'diverifikasi_oleh' => $request->user()->id,
+            'diverifikasi_at' => now(),
+        ]);
+
+        return back()->with('success', 'Data akademik mahasiswa telah disimpan dan diverifikasi.');
     }
 
     public function create()

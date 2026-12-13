@@ -34,6 +34,15 @@
     Manajemen Berkas
 </x-sidebar-link>
 
+<x-sidebar-link :href="route('admin.kompre.index')" :active="request()->routeIs('admin.kompre.*')">
+    <x-slot name="icon">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 14l9-5-9-5-9 5 9 5zm0 0v7m-6-9v5c0 1.5 2.7 3 6 3s6-1.5 6-3v-5"></path>
+        </svg>
+    </x-slot>
+    Ujian Komprehensif
+</x-sidebar-link>
+
 <x-sidebar-link :href="route('admin.pendaftaran.sempro.index')" :active="request()->routeIs('admin.pendaftaran.sempro.*')">
     <x-slot name="icon">
         <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -67,7 +76,7 @@
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path>
         </svg>
     </x-slot>
-    Evaluasi Publikasi
+    Sidang Publikasi
 </x-sidebar-link>
 
 <div class="border-t my-4"></div>
@@ -109,7 +118,7 @@
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path>
         </svg>
     </x-slot>
-    Penjadwalan Evaluasi Publikasi
+    Penjadwalan Sidang Publikasi
 </x-sidebar-link>
 
 <x-sidebar-link :href="route('admin.penjadwalan.index')" :active="request()->routeIs('admin.penjadwalan.index')">
@@ -121,13 +130,22 @@
     Lihat Jadwal
 </x-sidebar-link>
 
-<x-sidebar-link :href="route('admin.monitoring-tahap.index')" :active="request()->routeIs('admin.monitoring-tahap.*')">
+<x-sidebar-link :href="route('admin.monitoring-tahap.index')" :active="request()->routeIs('admin.monitoring-tahap.*', 'admin.pelaksanaan.*')">
     <x-slot name="icon">
         <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17v-6m4 6V7m4 10v-3M5 21h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v14a2 2 0 002 2z"></path>
         </svg>
     </x-slot>
     Monitoring Tahap
+</x-sidebar-link>
+
+<x-sidebar-link :href="route('admin.administrasi-akhir.index')" :active="request()->routeIs('admin.administrasi-akhir.*')">
+    <x-slot name="icon">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+        </svg>
+    </x-slot>
+    Administrasi Akhir
 </x-sidebar-link>
 
 <div class="border-t my-4"></div>

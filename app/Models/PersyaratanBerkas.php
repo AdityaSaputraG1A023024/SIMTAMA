@@ -27,12 +27,18 @@ class PersyaratanBerkas extends Model
         'tahap',
         'kode',
         'nama',
+        'jalur',
+        'wajib',
         'urutan',
         'is_active',
     ];
 
+    // Samakan dengan default database untuk model yang baru dibuat.
+    protected $attributes = ['wajib' => true];
+
     protected $casts = [
         'is_active' => 'boolean',
+        'wajib' => 'boolean',
         'urutan' => 'integer',
     ];
 
@@ -46,6 +52,11 @@ class PersyaratanBerkas extends Model
         return $query->where('tahap', $tahap);
     }
 
+    public function scopeUntukJalur($query, ?string $jalur)
+    {
+        return $query->where(fn ($inner) => $inner->whereNull('jalur')->orWhere('jalur', $jalur));
+    }
+
     public function scopeActive($query)
     {
         return $query->where('is_active', true);
@@ -57,7 +68,7 @@ class PersyaratanBerkas extends Model
             self::TAHAP_SEMPRO => 'Sempro',
             self::TAHAP_SEMHAS => 'Semhas',
             self::TAHAP_SIDANG => 'Sidang',
-            self::TAHAP_EVALUASI_PUBLIKASI => 'Evaluasi Publikasi',
+            self::TAHAP_EVALUASI_PUBLIKASI => 'Sidang Publikasi',
             default => ucfirst(str_replace('_', ' ', $this->tahap)),
         };
     }

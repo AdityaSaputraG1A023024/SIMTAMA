@@ -100,7 +100,7 @@ class PenilaianTahap extends Model
             'sempro' => 'Sempro',
             'semhas' => 'Semhas',
             'sidang' => 'Sidang',
-            'evaluasi_publikasi' => 'Evaluasi Publikasi',
+            'evaluasi_publikasi' => 'Sidang Publikasi',
             default => ucfirst(str_replace('_', ' ', (string) $this->tahap)),
         };
     }

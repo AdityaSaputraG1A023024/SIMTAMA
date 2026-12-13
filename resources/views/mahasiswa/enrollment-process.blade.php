@@ -165,7 +165,7 @@
                             <div class="flex-1">
                                 <p class="font-semibold text-green-800">Selamat! Anda memenuhi syarat untuk mengambil Tugas Akhir</p>
                                 <p class="text-sm text-green-700 mt-1">
-                                    Diverifikasi admin pada {{ $mahasiswa->eligibility_verified_at->locale('id')->translatedFormat('d F Y, H:i') }} WIB
+                                    Diverifikasi admin pada {{ $mahasiswa->eligibility_verified_at?->locale('id')->translatedFormat('d F Y, H:i') ?? '-' }}
                                 </p>
                             </div>
                         </div>
@@ -303,7 +303,7 @@
                                             </li>
                                             <li class="flex items-center gap-2 text-sm text-gray-700">
                                                 <span class="flex items-center justify-center w-5 h-5 rounded-full bg-purple-100 text-purple-600 text-xs font-bold flex-shrink-0">4</span>
-                                                Evaluasi Publikasi
+                                                Sidang Publikasi
                                             </li>
                                         </ul>
 
@@ -427,7 +427,7 @@
                                             <svg class="w-5 h-5 text-purple-600 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20">
                                                 <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"></path>
                                             </svg>
-                                            <span class="text-sm">Evaluasi Publikasi</span>
+                                            <span class="text-sm">Sidang Publikasi</span>
                                         </li>
                                     @endif
                                 </ul>

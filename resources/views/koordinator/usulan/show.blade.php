@@ -48,6 +48,8 @@
         'id' => (string) $dosen->id,
         'name' => $dosen->name,
         'kbk' => $dosen->kbk?->nama ?? 'Belum ditetapkan',
+        'alasan' => collect(['pembimbing_utama_id', 'pembimbing_pendamping_id', 'penguji_1_id', 'penguji_2_id'])
+            ->mapWithKeys(fn ($role) => [$role => $dosen->alasanTidakLayak($role)]),
         'pu' => (int) $dosen->pembimbing_utama_count,
         'pp' => (int) $dosen->pembimbing_pendamping_count,
         'penguji1' => (int) $dosen->penguji_satu_count,
@@ -93,6 +95,7 @@
             reviewerOptions: @js($reviewerOptions),
             team: @js($initialTeam),
             teamOptions: @js($teamOptions),
+            usulanKbk: @js($usulan->kbk?->nama),
             selectedRole: @js($defaultTeamRole),
         })"
         class="space-y-6"
@@ -358,6 +361,7 @@
                                             <p class="text-xs font-semibold uppercase tracking-wide text-slate-500">{{ $label }}</p>
                                             <p class="mt-2 text-sm font-semibold text-slate-900" x-text="selectedTeamMemberName('{{ $roleKey }}')"></p>
                                             <p class="mt-1 text-xs text-slate-500" x-text="selectedTeamMemberKbk('{{ $roleKey }}')"></p>
+                                            <p class="mt-1 text-xs font-medium text-amber-700" x-show="kbkBerbeda('{{ $roleKey }}')" style="display: none">KBK berbeda dari KBK usulan ({{ $usulan->kbk?->nama }}).</p>
                                         </div>
                                         <div class="flex shrink-0 items-center gap-2">
                                             <button type="button" @click="selectedRole = '{{ $roleKey }}'" class="inline-flex items-center rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-600 transition hover:bg-slate-200">
@@ -416,6 +420,7 @@
                                                 >
                                                     <td class="px-4 py-3 align-top">
                                                         <div class="text-sm font-semibold text-slate-900">{{ $dosen->name }}</div>
+                                                        <div class="mt-1 text-xs text-slate-500">{{ $dosen->kualifikasiLabel() }}</div>
                                                         <div class="mt-2 flex flex-wrap gap-1.5">
                                                             @if(in_array($dosen->id, $currentTeamIds, true))
                                                                 <span class="inline-flex items-center rounded-full bg-sky-100 px-2.5 py-1 text-[11px] font-semibold text-sky-800">Tim saat ini</span>
@@ -432,9 +437,10 @@
                                                     <td class="px-4 py-3 text-center text-sm text-slate-700">{{ $dosen->penguji_dua_count }}</td>
                                                     <td class="px-4 py-3 text-center text-sm font-semibold text-sky-700">{{ $dosen->team_total_count }}</td>
                                                     <td class="px-4 py-3 text-right">
-                                                        <button type="button" @click="assignTeamMember('{{ $dosen->id }}')" class="inline-flex items-center rounded-lg border border-sky-200 px-3 py-2 text-sm font-semibold text-sky-700 transition hover:bg-sky-50">
+                                                        <button type="button" @click="assignTeamMember('{{ $dosen->id }}')" :disabled="alasanTidakLayak('{{ $dosen->id }}') !== null" class="disabled:cursor-not-allowed disabled:border-slate-200 disabled:text-slate-400 disabled:hover:bg-transparent inline-flex items-center rounded-lg border border-sky-200 px-3 py-2 text-sm font-semibold text-sky-700 transition hover:bg-sky-50">
                                                             Pilih
                                                         </button>
+                                                        <p class="mt-1 text-xs text-slate-500" x-show="alasanTidakLayak('{{ $dosen->id }}')" x-text="alasanTidakLayak('{{ $dosen->id }}')" style="display: none"></p>
                                                     </td>
                                                 </tr>
                                             @endforeach
@@ -444,6 +450,14 @@
                                         </tbody>
                                     </table>
                                 </div>
+                            </div>
+
+                            <div>
+                                <label class="flex items-start gap-2 text-sm text-slate-700">
+                                    <input type="checkbox" name="kesesuaian" value="1" required class="mt-0.5 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500">
+                                    Judul sesuai dengan KBK {{ $usulan->kbk?->nama }} serta visi dan misi program studi.
+                                </label>
+                                @error('kesesuaian')<p class="mt-2 text-sm text-rose-600">{{ $message }}</p>@enderror
                             </div>
 
                             <div class="flex flex-col gap-3 sm:flex-row sm:justify-end">
@@ -491,6 +505,7 @@
                                             <p class="text-xs font-semibold uppercase tracking-wide text-slate-500">{{ $label }}</p>
                                             <p class="mt-2 text-sm font-semibold text-slate-900" x-text="selectedTeamMemberName('{{ $roleKey }}')"></p>
                                             <p class="mt-1 text-xs text-slate-500" x-text="selectedTeamMemberKbk('{{ $roleKey }}')"></p>
+                                            <p class="mt-1 text-xs font-medium text-amber-700" x-show="kbkBerbeda('{{ $roleKey }}')" style="display: none">KBK berbeda dari KBK usulan ({{ $usulan->kbk?->nama }}).</p>
                                         </div>
                                         <div class="flex shrink-0 items-center gap-2">
                                             <button type="button" @click="selectedRole = '{{ $roleKey }}'" class="inline-flex items-center rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-600 transition hover:bg-slate-200">
@@ -543,6 +558,7 @@
                                                 >
                                                     <td class="px-4 py-3 align-top">
                                                         <div class="text-sm font-semibold text-slate-900">{{ $dosen->name }}</div>
+                                                        <div class="mt-1 text-xs text-slate-500">{{ $dosen->kualifikasiLabel() }}</div>
                                                         <div class="mt-2 flex flex-wrap gap-1.5">
                                                             @if(in_array($dosen->id, $currentTeamIds, true))
                                                                 <span class="inline-flex items-center rounded-full bg-sky-100 px-2.5 py-1 text-[11px] font-semibold text-sky-800">Tim saat ini</span>
@@ -559,9 +575,10 @@
                                                     <td class="px-4 py-3 text-center text-sm text-slate-700">{{ $dosen->penguji_dua_count }}</td>
                                                     <td class="px-4 py-3 text-center text-sm font-semibold text-sky-700">{{ $dosen->team_total_count }}</td>
                                                     <td class="px-4 py-3 text-right">
-                                                        <button type="button" @click="assignTeamMember('{{ $dosen->id }}')" class="inline-flex items-center rounded-lg border border-sky-200 px-3 py-2 text-sm font-semibold text-sky-700 transition hover:bg-sky-50">
+                                                        <button type="button" @click="assignTeamMember('{{ $dosen->id }}')" :disabled="alasanTidakLayak('{{ $dosen->id }}') !== null" class="disabled:cursor-not-allowed disabled:border-slate-200 disabled:text-slate-400 disabled:hover:bg-transparent inline-flex items-center rounded-lg border border-sky-200 px-3 py-2 text-sm font-semibold text-sky-700 transition hover:bg-sky-50">
                                                             Pilih untuk Slot Aktif
                                                         </button>
+                                                        <p class="mt-1 text-xs text-slate-500" x-show="alasanTidakLayak('{{ $dosen->id }}')" x-text="alasanTidakLayak('{{ $dosen->id }}')" style="display: none"></p>
                                                     </td>
                                                 </tr>
                                             @endforeach
@@ -675,6 +692,13 @@
                 selectedTeamMemberKbk(role) {
                     const member = this.teamMember(role);
                     return member ? member.kbk : 'KBK belum tersedia';
+                },
+                kbkBerbeda(role) {
+                    const member = this.teamMember(role);
+                    return Boolean(member && config.usulanKbk && member.kbk !== config.usulanKbk);
+                },
+                alasanTidakLayak(id) {
+                    return this.teamOptions.find((item) => item.id === id)?.alasan[this.selectedRole] ?? null;
                 },
                 assignTeamMember(id) {
                     this.team[this.selectedRole] = id;

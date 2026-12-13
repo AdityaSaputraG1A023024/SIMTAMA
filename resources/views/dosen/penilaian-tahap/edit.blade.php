@@ -17,13 +17,13 @@
             <div>
                 <h2 class="text-2xl font-bold text-slate-900">{{ $stageLabel }} - {{ $usulan->mahasiswa->user->name }}</h2>
                 <p class="mt-1 text-sm text-slate-500">{{ $usulan->mahasiswa->npm }} - {{ $usulan->judul }}</p>
-                @if(in_array($tahap, ['sidang', 'evaluasi_publikasi'], true) && $currentAttempt)
+                @if($currentAttempt)
                     <p class="mt-1 text-sm font-medium text-sky-700">Percobaan ke-{{ $currentAttempt }}</p>
                 @endif
             </div>
             <div class="flex gap-2">
                 <a href="{{ route('dosen.penilaian-tahap.index') }}" class="rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-50">Kembali</a>
-                @if($tahap === 'semhas' && $hasil)
+                @if($tahap === 'semhas' && !$isUtama && $hasil)
                     <a href="{{ route('dosen.hasil-tahap.show', ['tahap' => $tahap, 'usulan' => $usulan, 'jadwal' => $jadwal->id]) }}" class="rounded-lg bg-sky-600 px-4 py-2 text-sm font-semibold text-white hover:bg-sky-700">Lihat Hasil</a>
                 @elseif($isUtama)
                     <a href="{{ route('dosen.hasil-tahap.show', ['tahap' => $tahap, 'usulan' => $usulan, 'jadwal' => $jadwal->id]) }}" class="rounded-lg bg-sky-600 px-4 py-2 text-sm font-semibold text-white hover:bg-sky-700">Lihat Finalisasi</a>
@@ -36,12 +36,7 @@
             @if($hasil)
                 <div class="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm">
                     <p class="font-semibold text-emerald-900">Tahap Difinalisasi</p>
-                    <p class="mt-1 text-emerald-800">Hasil akhir: <strong>{{ ucfirst($hasil->status) }}</strong></p>
-                </div>
-            @elseif($tahap === 'semhas')
-                <div class="rounded-lg border border-sky-200 bg-sky-50 px-4 py-3 text-sm">
-                    <p class="font-semibold text-sky-900">Semhas Selesai Otomatis</p>
-                    <p class="mt-1 text-sky-800">Tahap semhas akan otomatis ditandai lulus setelah keempat dosen mengirim catatan penilaian.</p>
+                    <p class="mt-1 text-emerald-800">Hasil akhir: <strong>{{ $hasil->keputusanLabel() }}</strong></p>
                 </div>
             @endif
 
@@ -114,7 +109,7 @@
                         @else
                             <div class="rounded-lg border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-800">
                                 <p class="font-semibold">Catatan Tahap Semhas</p>
-                                <p class="mt-1">Pada tahap semhas, semua peserta dianggap <strong>lulus</strong>. Anda hanya perlu mengisi catatan penilaian.</p>
+                                <p class="mt-1">Semhas tidak memiliki pilihan gagal. Isi catatan penilaian; Penguji 1 lalu menetapkan revisi minor atau major.</p>
                             </div>
                         @endif
 

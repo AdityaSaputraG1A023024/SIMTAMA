@@ -17,7 +17,7 @@
                     <span class="text-slate-400">•</span>
                     {{ $hasilTahap->usulanSkripsi?->mahasiswa?->npm ?? '-' }}
                 </p>
-                @if(in_array($hasilTahap->tahap, ['sidang', 'evaluasi_publikasi'], true) && $hasilTahap->percobaan_ke)
+                @if($hasilTahap->percobaan_ke)
                     <p class="mt-1 text-sm font-medium text-blue-700">Percobaan ke-{{ $hasilTahap->percobaan_ke }}</p>
                 @endif
             </div>
@@ -65,7 +65,7 @@
                     <div>
                         <p class="text-xs font-semibold uppercase tracking-wide text-slate-500">Status</p>
                         <span class="mt-2 inline-flex items-center rounded-full px-2.5 py-1 text-xs font-semibold uppercase tracking-wide ring-1 ring-inset {{ $hasilTahap->status === 'lulus' ? 'bg-emerald-100 text-emerald-700 ring-emerald-200' : 'bg-rose-100 text-rose-700 ring-rose-200' }}">
-                            {{ $hasilTahap->status }}
+                            {{ $hasilTahap->keputusanLabel() }}
                         </span>
                     </div>
                     <div>
@@ -79,6 +79,9 @@
                     <div>
                         <p class="text-xs font-semibold uppercase tracking-wide text-slate-500">Catatan Akhir</p>
                         <p class="mt-1 text-sm leading-6 text-slate-700">{{ $hasilTahap->catatan ?: 'Tidak ada catatan tambahan.' }}</p>
+                    </div>
+                    <div>
+                        @include('partials.revisi-tahap', ['hasil' => $hasilTahap])
                     </div>
                 </div>
             </aside>

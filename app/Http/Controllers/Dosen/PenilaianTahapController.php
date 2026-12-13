@@ -76,9 +76,7 @@ class PenilaianTahapController extends Controller
             'penilaianList' => $penilaian,
             'myPenilaian' => $myPenilaian,
             'hasil' => $this->service->resultForJadwal($jadwal),
-            'currentAttempt' => $tahap === 'sidang'
-                ? $this->service->attemptNumberForJadwal($jadwal)
-                : $this->service->currentAttempt($usulan, $tahap),
+            'currentAttempt' => $jadwal->attempt_ke,
             'isUtama' => $myPenilaian?->peran === PenilaianTahap::ROLE_PENGUJI_1,
             'stageLabel' => $this->service->stageLabel($tahap),
         ]);

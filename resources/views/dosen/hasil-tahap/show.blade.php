@@ -13,7 +13,7 @@
                 <h2 class="text-2xl font-bold text-slate-900">Finalisasi {{ $stageLabel }}</h2>
                 <p class="mt-1 text-sm text-slate-500">{{ $usulan->mahasiswa->user->name }} · {{ $usulan->mahasiswa->npm }}</p>
                 <p class="mt-1 text-sm text-slate-500">{{ $usulan->judul }}</p>
-                @if(in_array($tahap, ['sidang', 'evaluasi_publikasi'], true) && $currentAttempt)
+                @if($currentAttempt)
                     <p class="mt-1 text-sm font-medium text-sky-700">Percobaan ke-{{ $currentAttempt }}</p>
                 @endif
             </div>
@@ -25,10 +25,6 @@
         @if($hasConflict)
             <div class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-4 text-sm text-amber-800">
                 Perbedaan penilaian terdeteksi. Catatan keputusan akhir wajib diisi oleh penguji 1.
-            </div>
-        @elseif($tahap === 'semhas')
-            <div class="rounded-xl border border-sky-200 bg-sky-50 px-4 py-4 text-sm text-sky-800">
-                Hasil semhas dibuat otomatis setelah semua pembimbing dan penguji mengirim catatan.
             </div>
         @endif
 
@@ -72,40 +68,37 @@
                 @if($hasil)
                     <div class="rounded-xl border border-emerald-200 bg-emerald-50 p-4">
                         <h3 class="text-base font-semibold text-emerald-900">Hasil Akhir Tersimpan</h3>
-                        <p class="mt-2 text-sm text-emerald-800">Status: <strong>{{ $hasil->status }}</strong></p>
+                        <p class="mt-2 text-sm text-emerald-800">Status: <strong>{{ $hasil->keputusanLabel() }}</strong></p>
                         @if($hasil->percobaan_ke)
                             <p class="mt-1 text-sm text-emerald-800">Percobaan ke-{{ $hasil->percobaan_ke }}</p>
                         @endif
                         @if($hasil->catatan)
                             <p class="mt-3 text-sm leading-6 text-emerald-800">{{ $hasil->catatan }}</p>
                         @endif
+                        <div class="mt-3">@include('partials.revisi-tahap', ['hasil' => $hasil])</div>
                     </div>
-                @elseif($tahap === 'semhas')
-                    <div class="rounded-xl border border-sky-200 bg-sky-50 p-4 text-sm text-sky-800">
-                        Menunggu seluruh pembimbing dan penguji menyelesaikan catatan penilaian. Hasil akhir semhas akan otomatis tersimpan sebagai <strong>lulus</strong> setelah semua evaluator submit.
-                    </div>
-                @else
+                @elseif($isPengujiUtama)
                     <div class="overflow-hidden rounded-xl border border-slate-200 bg-white">
                         <div class="border-b border-slate-200 px-4 py-4">
                             <h3 class="text-base font-semibold text-slate-900">Tentukan Hasil Akhir</h3>
-                            <p class="mt-1 text-sm text-slate-500">Keputusan akhir ditentukan manual oleh Penguji 1.</p>
+                            <p class="mt-1 text-sm text-slate-500">Minor: revisi paling lama 1 bulan. Major: paling lama 2 bulan.{{ isset($pilihanKeputusan['ulang']) ? ' Ulang: mahasiswa mendaftar kembali, paling lama 6 bulan.' : '' }}</p>
                         </div>
                         <form action="{{ route('dosen.hasil-tahap.store', ['tahap' => $tahap, 'usulan' => $usulan, 'jadwal' => $jadwal->id]) }}" method="POST" class="space-y-5 px-4 py-4">
                             @csrf
 
                             <div>
                                 <label class="block text-sm font-semibold text-slate-800">Hasil Akhir</label>
-                                <div class="mt-3 grid gap-2 sm:grid-cols-2">
-                                    @foreach(['lulus' => 'Lulus', 'gagal' => 'Gagal'] as $value => $label)
+                                <div class="mt-3 grid gap-2">
+                                    @foreach($pilihanKeputusan as $value => $label)
                                         <label class="cursor-pointer">
-                                            <input type="radio" name="status" value="{{ $value }}" class="peer sr-only" @checked(old('status') === $value)>
+                                            <input type="radio" name="keputusan" value="{{ $value }}" class="peer sr-only" @checked(old('keputusan') === $value)>
                                             <span class="inline-flex w-full items-center justify-center rounded-lg border border-slate-300 px-4 py-3 text-sm font-semibold text-slate-700 transition peer-checked:border-sky-600 peer-checked:bg-sky-50 peer-checked:text-sky-700">
                                                 {{ $label }}
                                             </span>
                                         </label>
                                     @endforeach
                                 </div>
-                                @error('status')
+                                @error('keputusan')
                                     <p class="mt-2 text-sm text-rose-600">{{ $message }}</p>
                                 @enderror
                             </div>
@@ -118,10 +111,18 @@
                                 @enderror
                             </div>
 
+                            @foreach(['penilaian', 'tahap'] as $kunci)
+                                @error($kunci)<p class="text-sm text-rose-600">{{ $message }}</p>@enderror
+                            @endforeach
+
                             <button type="submit" class="w-full rounded-lg bg-sky-600 px-4 py-2 text-sm font-semibold text-white hover:bg-sky-700">
                                 Simpan Hasil Akhir
                             </button>
                         </form>
+                    </div>
+                @else
+                    <div class="rounded-xl border border-sky-200 bg-sky-50 p-4 text-sm text-sky-800">
+                        Hasil akhir ditetapkan Penguji 1 setelah keempat dosen mengirim catatan.
                     </div>
                 @endif
             </aside>

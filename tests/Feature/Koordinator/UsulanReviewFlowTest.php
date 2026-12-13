@@ -84,6 +84,7 @@ class UsulanReviewFlowTest extends TestCase
         [$koordinator, $reviewer, $usulan, $dosen2, $dosen3, $dosen4] = $this->createApprovedReviewContext();
 
         $response = $this->actingAs($koordinator)->post(route('koordinator.usulan.approve', $usulan), [
+            'kesesuaian' => '1',
             'pembimbing_utama_id' => $reviewer->id,
             'pembimbing_pendamping_id' => $dosen2->id,
             'penguji_1_id' => $dosen3->id,
@@ -216,6 +217,7 @@ class UsulanReviewFlowTest extends TestCase
         $waitingResponse->assertSee('waiting', false);
 
         $this->actingAs($koordinator)->post(route('koordinator.usulan.approve', $usulan), [
+            'kesesuaian' => '1',
             'pembimbing_utama_id' => $reviewer->id,
             'pembimbing_pendamping_id' => $dosen2->id,
             'penguji_1_id' => $dosen3->id,
@@ -236,6 +238,7 @@ class UsulanReviewFlowTest extends TestCase
         [$koordinator, $reviewer, $usulan, $dosen2, $dosen3, $dosen4] = $this->createApprovedReviewContext();
 
         $this->actingAs($koordinator)->post(route('koordinator.usulan.approve', $usulan), [
+            'kesesuaian' => '1',
             'pembimbing_utama_id' => $reviewer->id,
             'pembimbing_pendamping_id' => $dosen2->id,
             'penguji_1_id' => $dosen3->id,

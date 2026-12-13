@@ -2,17 +2,18 @@
 
 namespace Tests\Feature;
 
-use App\Models\BerkasMahasiswa;
 use App\Models\JadwalPendaftaran;
 use App\Models\KBK;
 use App\Models\Mahasiswa;
 use App\Models\User;
 use App\Models\UsulanSkripsi;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\Concerns\MemenuhiPrasyaratTahap;
 use Tests\TestCase;
 
 class JadwalStatusFlowTest extends TestCase
 {
+    use MemenuhiPrasyaratTahap;
     use RefreshDatabase;
 
     public function test_admin_can_update_penjadwalan_status_done_without_using_rescheduled(): void
@@ -257,17 +258,7 @@ class JadwalStatusFlowTest extends TestCase
             'penguji_2_id' => $penguji2->id,
         ]);
 
-        BerkasMahasiswa::create([
-            'mahasiswa_id' => $mahasiswa->id,
-            'usulan_skripsi_id' => $usulan->id,
-            'jenis_berkas' => 'sempro',
-            'nama_berkas' => 'Berkas Sempro',
-            'file_path' => 'sempro/test.pdf',
-            'file_name' => 'test.pdf',
-            'file_size' => 128,
-            'status' => 'approved',
-            'uploaded_at' => now(),
-        ]);
+        $this->penuhiPrasyarat($usulan, 'sempro');
 
         return [
             'mahasiswa' => $mahasiswa,

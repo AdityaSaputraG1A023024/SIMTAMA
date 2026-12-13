@@ -8,63 +8,95 @@ use Illuminate\Database\Seeder;
 class PersyaratanBerkasSeeder extends Seeder
 {
     /**
-     * @return array<int, array{tahap: string, kode: string, nama: string, urutan: int, is_active: bool}>
+     * Berkas pendaftaran menurut Panduan Tabel 2.4–2.7, ditambah naskah. Bukti lulus Kompre
+     * diambil dari data sistem, dan berkas digital Tabel 2.8 diperiksa staf di laptop.
+     *
+     * @return array<int, array{tahap: string, kode: string, nama: string, jalur: ?string, wajib: bool, urutan: int, is_active: bool}>
      */
     public static function defaults(): array
     {
-        return [
-            ['tahap' => 'sempro', 'kode' => 'sempro_rekomendasi_koordinator', 'nama' => 'Rekomendasi Koordinator/PU/PP', 'urutan' => 1, 'is_active' => true],
-            ['tahap' => 'sempro', 'kode' => 'sempro_bukti_bayar_ukt', 'nama' => 'Bukti Bayar UKT', 'urutan' => 2, 'is_active' => true],
-            ['tahap' => 'sempro', 'kode' => 'sempro_krs_terakhir', 'nama' => 'KRS Terakhir', 'urutan' => 3, 'is_active' => true],
-            ['tahap' => 'sempro', 'kode' => 'sempro_lembar_menghadiri', 'nama' => 'Lembar Menghadiri Sempro (15 tanda tangan)', 'urutan' => 4, 'is_active' => true],
-            ['tahap' => 'sempro', 'kode' => 'sempro_naskah_proposal', 'nama' => 'Naskah Proposal Disetujui', 'urutan' => 5, 'is_active' => true],
-
-            ['tahap' => 'semhas', 'kode' => 'semhas_surat_rekomendasi', 'nama' => 'Surat Rekomendasi Semhas PU & PP', 'urutan' => 1, 'is_active' => true],
-            ['tahap' => 'semhas', 'kode' => 'semhas_berita_acara_sempro', 'nama' => 'Berita Acara Sempro', 'urutan' => 2, 'is_active' => true],
-            ['tahap' => 'semhas', 'kode' => 'semhas_bukti_bayar_ukt', 'nama' => 'Bukti pembayaran UKT terakhir', 'urutan' => 3, 'is_active' => true],
-            ['tahap' => 'semhas', 'kode' => 'semhas_krs_terakhir', 'nama' => 'KRS terakhir', 'urutan' => 4, 'is_active' => true],
-            ['tahap' => 'semhas', 'kode' => 'semhas_lembar_menghadiri', 'nama' => 'Lembar menghadiri Semhas (15 ttd)', 'urutan' => 5, 'is_active' => true],
-            ['tahap' => 'semhas', 'kode' => 'semhas_naskah_skripsi', 'nama' => 'Naskah Skripsi', 'urutan' => 6, 'is_active' => true],
-
-            ['tahap' => 'sidang', 'kode' => 'sidang_surat_keterangan_koorprodi', 'nama' => 'Surat keterangan telah melengkapi syarat ujian skripsi dari Koordinator Prodi', 'urutan' => 1, 'is_active' => true],
-            ['tahap' => 'sidang', 'kode' => 'sidang_berita_acara_semhas', 'nama' => 'Berita Acara Seminar Hasil (Asli)', 'urutan' => 2, 'is_active' => true],
-            ['tahap' => 'sidang', 'kode' => 'sidang_bukti_bayar_ukt', 'nama' => 'Bukti Pembayaran UKT Terakhir (Asli)', 'urutan' => 3, 'is_active' => true],
-            ['tahap' => 'sidang', 'kode' => 'sidang_surat_rekomendasi_pu_pp', 'nama' => 'Surat rekomendasi ujian skripsi dari PU & PP + Kartu Bimbingan (kertas kambing)', 'urutan' => 4, 'is_active' => true],
-            ['tahap' => 'sidang', 'kode' => 'sidang_surat_bebas_lab', 'nama' => 'Surat bebas pinjam alat Lab Komputer Informatika', 'urutan' => 5, 'is_active' => true],
-            ['tahap' => 'sidang', 'kode' => 'sidang_transkrip_nilai', 'nama' => 'Transkrip nilai sementara', 'urutan' => 6, 'is_active' => true],
-            ['tahap' => 'sidang', 'kode' => 'sidang_krs_terakhir', 'nama' => 'KRS Terakhir', 'urutan' => 7, 'is_active' => true],
-            ['tahap' => 'sidang', 'kode' => 'sidang_fotokopi_ktm', 'nama' => 'Fotokopi KTM', 'urutan' => 8, 'is_active' => true],
-            ['tahap' => 'sidang', 'kode' => 'sidang_surat_keorisinalitas', 'nama' => 'Surat pernyataan keorisinalitas Judul Skripsi', 'urutan' => 9, 'is_active' => true],
-            ['tahap' => 'sidang', 'kode' => 'sidang_sertifikat_toefl', 'nama' => 'Sertifikat TOEFL (Asli) minimal 427 dari UPT Bahasa Inggris', 'urutan' => 10, 'is_active' => true],
-            ['tahap' => 'sidang', 'kode' => 'sidang_surat_bebas_matakuliah', 'nama' => 'Surat pernyataan bebas matakuliah bermaterai', 'urutan' => 11, 'is_active' => true],
-            ['tahap' => 'sidang', 'kode' => 'sidang_hasil_turnitin_gkm', 'nama' => 'Hasil Turnitin dan GKM', 'urutan' => 12, 'is_active' => true],
-            ['tahap' => 'sidang', 'kode' => 'sidang_naskah_skripsi', 'nama' => 'Naskah skripsi', 'urutan' => 13, 'is_active' => true],
-
-            ['tahap' => 'evaluasi_publikasi', 'kode' => 'eval_surat_keterangan_koorprodi', 'nama' => 'Surat keterangan telah melengkapi syarat ujian skripsi dari Koordinator Prodi', 'urutan' => 1, 'is_active' => true],
-            ['tahap' => 'evaluasi_publikasi', 'kode' => 'eval_loa', 'nama' => 'LoA (Letter of Acceptance)', 'urutan' => 2, 'is_active' => true],
-            ['tahap' => 'evaluasi_publikasi', 'kode' => 'eval_korespondensi_jurnal', 'nama' => 'Korespondensi Jurnal', 'urutan' => 3, 'is_active' => true],
-            ['tahap' => 'evaluasi_publikasi', 'kode' => 'eval_bukti_bayar_ukt', 'nama' => 'Bukti Pembayaran UKT Terakhir (Asli)', 'urutan' => 4, 'is_active' => true],
-            ['tahap' => 'evaluasi_publikasi', 'kode' => 'eval_surat_rekomendasi_pu_pp', 'nama' => 'Surat rekomendasi ujian skripsi dari PU & PP + Kartu Bimbingan (kertas kambing)', 'urutan' => 5, 'is_active' => true],
-            ['tahap' => 'evaluasi_publikasi', 'kode' => 'eval_surat_bebas_lab', 'nama' => 'Surat bebas pinjam alat Lab Komputer Informatika', 'urutan' => 6, 'is_active' => true],
-            ['tahap' => 'evaluasi_publikasi', 'kode' => 'eval_transkrip_nilai', 'nama' => 'Transkrip nilai sementara', 'urutan' => 7, 'is_active' => true],
-            ['tahap' => 'evaluasi_publikasi', 'kode' => 'eval_krs_terakhir', 'nama' => 'KRS Terakhir', 'urutan' => 8, 'is_active' => true],
-            ['tahap' => 'evaluasi_publikasi', 'kode' => 'eval_fotokopi_ktm', 'nama' => 'Fotokopi KTM', 'urutan' => 9, 'is_active' => true],
-            ['tahap' => 'evaluasi_publikasi', 'kode' => 'eval_surat_keorisinalitas', 'nama' => 'Surat pernyataan keorisinalitas Judul Skripsi', 'urutan' => 10, 'is_active' => true],
-            ['tahap' => 'evaluasi_publikasi', 'kode' => 'eval_sertifikat_toefl', 'nama' => 'Sertifikat TOEFL (Asli) minimal 427 dari UPT Bahasa Inggris', 'urutan' => 11, 'is_active' => true],
-            ['tahap' => 'evaluasi_publikasi', 'kode' => 'eval_surat_bebas_matakuliah', 'nama' => 'Surat pernyataan bebas matakuliah bermaterai', 'urutan' => 12, 'is_active' => true],
-            ['tahap' => 'evaluasi_publikasi', 'kode' => 'eval_hasil_turnitin_gkm', 'nama' => 'Hasil Turnitin dan GKM', 'urutan' => 13, 'is_active' => true],
-            ['tahap' => 'evaluasi_publikasi', 'kode' => 'eval_naskah', 'nama' => 'Naskah', 'urutan' => 14, 'is_active' => true],
+        $daftar = [
+            'sempro' => [
+                ['kode' => 'formulir', 'nama' => 'Formulir Pendaftaran Seminar Proposal (Lampiran 2)'],
+                ['kode' => 'khs_peminatan', 'nama' => 'KHS kelulusan mata kuliah peminatan (minimal 3 MK / 9 SKS)'],
+                ['kode' => 'surat_kbk_pu', 'nama' => 'Surat Kesesuaian KBK Pembimbing Utama dan Daftar Karya Relevan (Lampiran 8 dan 10)'],
+                ['kode' => 'verifikasi_kbk_pp', 'nama' => 'Surat Verifikasi Kesesuaian KBK Pembimbing Pendamping (Lampiran 9)'],
+                ['kode' => 'surat_visi_misi', 'nama' => 'Surat Keterangan Kesesuaian Judul dengan Visi dan Misi Program Studi (Lampiran 3)'],
+                ['kode' => 'rekomendasi', 'nama' => 'Surat Rekomendasi Seminar Proposal dari Koordinator Skripsi, PU, dan PP (Lampiran 11)'],
+                ['kode' => 'bukti_ukt', 'nama' => 'Bukti pembayaran UKT semester terakhir'],
+                ['kode' => 'krs_terakhir', 'nama' => 'KRS terakhir yang sudah ditandatangani'],
+                ['kode' => 'kartu_bimbingan', 'nama' => 'Kartu Bimbingan, minimal 10 tanda tangan PU dan 10 tanda tangan PP (Lampiran 7)'],
+                ['kode' => 'lembar_hadir', 'nama' => 'Kartu Menghadiri Seminar Proposal, minimal 15 tanda tangan (Lampiran 5)'],
+                ['kode' => 'naskah_proposal', 'nama' => 'Naskah proposal yang disetujui PU dan PP'],
+                ['kode' => 'pernyataan_komitmen', 'nama' => 'Pernyataan Komitmen Penyelesaian Skripsi Jalur Publikasi (Lampiran 20)', 'jalur' => 'publikasi'],
+            ],
+            'semhas' => [
+                ['kode' => 'formulir', 'nama' => 'Formulir pendaftaran Seminar Hasil'],
+                ['kode' => 'surat_bebas_matkul', 'nama' => 'Surat Pernyataan Bebas Mata Kuliah bermeterai (Lampiran 18)'],
+                ['kode' => 'rekomendasi_semhas', 'nama' => 'Surat Rekomendasi Seminar Hasil dari PU dan PP (Lampiran 12)'],
+                ['kode' => 'berita_acara_sempro', 'nama' => 'Berita Acara Seminar Proposal'],
+                ['kode' => 'bukti_ukt', 'nama' => 'Bukti pembayaran UKT semester terakhir'],
+                ['kode' => 'krs_terakhir', 'nama' => 'KRS terakhir yang sudah ditandatangani'],
+                ['kode' => 'kartu_bimbingan', 'nama' => 'Kartu Bimbingan, minimal 10 tanda tangan PU dan 10 tanda tangan PP, sejak Seminar Proposal (Lampiran 7)'],
+                ['kode' => 'lembar_hadir', 'nama' => 'Kartu Menghadiri Seminar Hasil, minimal 15 tanda tangan (Lampiran 6)'],
+                ['kode' => 'naskah_skripsi', 'nama' => 'Naskah laporan hasil yang disetujui PU dan PP'],
+            ],
+            'sidang' => [
+                ['kode' => 'formulir', 'nama' => 'Formulir pendaftaran Sidang Skripsi'],
+                ['kode' => 'surat_keterangan_syarat', 'nama' => 'Surat Keterangan Koordinator Prodi bahwa syarat administrasi lengkap (Lampiran 19)'],
+                ['kode' => 'berita_acara_semhas', 'nama' => 'Berita Acara Seminar Hasil'],
+                ['kode' => 'bukti_ukt', 'nama' => 'Bukti pembayaran UKT semester terakhir (asli)'],
+                ['kode' => 'surat_rekomendasi_ujian', 'nama' => 'Surat Rekomendasi Sidang Skripsi dari PU dan PP (Lampiran 12)'],
+                ['kode' => 'kartu_bimbingan', 'nama' => 'Kartu Bimbingan, minimal 10 tanda tangan PU dan 10 tanda tangan PP, sejak Seminar Hasil (Lampiran 7)'],
+                ['kode' => 'surat_bebas_pinjam', 'nama' => 'Surat Bebas Pinjam Alat Laboratorium Komputer Informatika'],
+                ['kode' => 'krs_terakhir', 'nama' => 'KRS terakhir yang sudah ditandatangani'],
+                ['kode' => 'fotokopi_ktm', 'nama' => 'Fotokopi Kartu Tanda Mahasiswa (KTM)'],
+                ['kode' => 'surat_keorisinalitas', 'nama' => 'Surat Pernyataan Keaslian Skripsi (Lampiran 17)'],
+                ['kode' => 'surat_bebas_matkul', 'nama' => 'Surat Pernyataan Bebas Mata Kuliah bermeterai (Lampiran 18)'],
+                ['kode' => 'sertifikat_toefl', 'nama' => 'Sertifikat TOEFL asli, skor minimal 430'],
+                ['kode' => 'hasil_turnitin_gkm', 'nama' => 'Hasil Turnitin maksimal 20% dan formulir GKM (Lampiran 23)'],
+                ['kode' => 'naskah_skripsi', 'nama' => 'Naskah skripsi yang disetujui PU dan PP'],
+            ],
+            'evaluasi_publikasi' => [
+                ['kode' => 'formulir', 'nama' => 'Formulir pendaftaran Sidang Skripsi'],
+                ['kode' => 'surat_keterangan_syarat', 'nama' => 'Surat Keterangan Koordinator Prodi bahwa syarat administrasi lengkap (Lampiran 19)'],
+                ['kode' => 'berita_acara_sempro', 'nama' => 'Berita Acara Seminar Proposal'],
+                ['kode' => 'bukti_ukt', 'nama' => 'Bukti pembayaran UKT semester terakhir (asli)'],
+                ['kode' => 'surat_rekomendasi_ujian', 'nama' => 'Surat Rekomendasi Sidang Skripsi dari PU dan PP (Lampiran 12)'],
+                ['kode' => 'kartu_bimbingan', 'nama' => 'Kartu Bimbingan, minimal 10 tanda tangan PU dan 10 tanda tangan PP, sejak Seminar Proposal (Lampiran 7)'],
+                ['kode' => 'surat_bebas_pinjam', 'nama' => 'Surat Bebas Pinjam Alat Laboratorium Komputer Informatika'],
+                ['kode' => 'krs_terakhir', 'nama' => 'KRS terakhir yang sudah ditandatangani'],
+                ['kode' => 'fotokopi_ktm', 'nama' => 'Fotokopi Kartu Tanda Mahasiswa (KTM)'],
+                ['kode' => 'surat_keorisinalitas', 'nama' => 'Surat Pernyataan Keaslian Skripsi (Lampiran 17)'],
+                ['kode' => 'surat_bebas_matkul', 'nama' => 'Surat Pernyataan Bebas Mata Kuliah bermeterai (Lampiran 18)'],
+                ['kode' => 'sertifikat_toefl', 'nama' => 'Sertifikat TOEFL asli, skor minimal 430'],
+                ['kode' => 'hasil_turnitin_gkm', 'nama' => 'Hasil Turnitin maksimal 20% dan formulir GKM (Lampiran 23)'],
+                ['kode' => 'loa', 'nama' => 'Letter of Acceptance (LoA) atau surat keterangan akan diterbitkan'],
+                ['kode' => 'korespondensi_jurnal', 'nama' => 'Bukti korespondensi dengan jurnal atau prosiding'],
+                ['kode' => 'bukti_apc', 'nama' => 'Bukti pembayaran biaya publikasi (APC), jika ada', 'wajib' => false],
+                ['kode' => 'naskah', 'nama' => 'Naskah skripsi yang disetujui PU dan PP'],
+            ],
         ];
+
+        return collect($daftar)
+            ->flatMap(fn (array $berkas, string $tahap) => collect($berkas)->map(fn (array $item, int $index) => [
+                'tahap' => $tahap,
+                'jalur' => null,
+                'wajib' => true,
+                'urutan' => $index + 1,
+                'is_active' => true,
+                ...$item,
+            ]))
+            ->values()
+            ->all();
     }
 
-    /**
-     * @return string[]
-     */
-    public static function namesForStage(string $tahap): array
+    /** @return string[] */
+    public static function namesForStage(string $tahap, ?string $jalur = null): array
     {
         return collect(self::defaults())
             ->where('tahap', $tahap)
-            ->sortBy('urutan')
+            ->filter(fn (array $item) => $item['jalur'] === null || $item['jalur'] === $jalur)
             ->pluck('nama')
             ->values()
             ->all();
@@ -73,16 +105,10 @@ class PersyaratanBerkasSeeder extends Seeder
     public function run(): void
     {
         foreach (self::defaults() as $attributes) {
+            // Dicocokkan lewat kode agar perubahan nama tidak menggandakan baris.
             PersyaratanBerkas::query()->updateOrCreate(
-                [
-                    'tahap' => $attributes['tahap'],
-                    'nama' => $attributes['nama'],
-                ],
-                [
-                    'kode' => $attributes['kode'],
-                    'urutan' => $attributes['urutan'],
-                    'is_active' => $attributes['is_active'],
-                ]
+                ['tahap' => $attributes['tahap'], 'kode' => $attributes['kode']],
+                $attributes,
             );
         }
     }
